@@ -1,34 +1,22 @@
-package main
+// Package metadata resolves host process and Docker identities.
+package metadata
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"net"
-	"net/http"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
-	"time"
 )
 
-type identity struct {
+type Identity struct {
 	UID         string  `json:"uid"`
 	Username    string  `json:"username"`
 	Process     string  `json:"process"`
 	ContainerID string  `json:"container_id"`
 	Start       *uint64 `json:"start_ticks"`
 	Command     string  `json:"command"`
-}
-
-type container struct {
-	Name    string `json:"name"`
-	Image   string `json:"image"`
-	ImageID string `json:"image_id"`
 }
 
 var (
@@ -44,7 +32,7 @@ func dockerID(s string) string {
 	return ""
 }
 
-func passwdNames(path string) (map[string]string, error) {
+func PasswdNames(path string) (map[string]string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -94,7 +82,12 @@ func startTicks(stat string) (uint64, bool) {
 	return ticks, err == nil
 }
 
-func readIdentity(readFile func(string) ([]byte, error), dir string, users map[string]string, command bool) (identity, bool) {
+// ReadIdentity checks the start time before and after reading a host PID.
+func ReadIdentity(root string, pid uint32, users map[string]string, includeCommand bool) (Identity, bool) {
+	return readIdentity(os.ReadFile, filepath.Join(root, strconv.FormatUint(uint64(pid), 10)), users, includeCommand)
+}
+
+func readIdentity(readFile func(string) ([]byte, error), dir string, users map[string]string, command bool) (Identity, bool) {
 	complete := true
 	read := func(name string) string {
 		b, err := readFile(filepath.Join(dir, name))
@@ -106,9 +99,9 @@ func readIdentity(readFile func(string) ([]byte, error), dir string, users map[s
 	}
 	start, ok := startTicks(read("stat"))
 	if !ok {
-		return identity{}, false
+		return Identity{}, false
 	}
-	id := identity{Start: &start}
+	id := Identity{Start: &start}
 	if u := uidPattern.FindStringSubmatch(read("status")); u != nil {
 		id.UID = u[1]
 		id.Username = users[id.UID]
@@ -122,53 +115,19 @@ func readIdentity(readFile func(string) ([]byte, error), dir string, users map[s
 		id.Command = quoteCommand(read("cmdline"))
 		complete = complete && id.Command != ""
 	}
-	// Drop the identity if the PID exited or was reused during these reads.
+	// Drop the Identity if the PID exited or was reused during these reads.
 	if end, ok := startTicks(read("stat")); !ok || end != start {
-		return identity{}, false
+		return Identity{}, false
 	}
 	return id, complete && id.UID != "" && id.Process != ""
 }
 
-// Only read the container list, once per poll. Never follow redirects or
-// retain Docker command lines, environment variables or unrelated containers.
-func dockerList(ctx context.Context, path string, wanted map[string]bool) (map[string]*container, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	tr := &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", path)
-	}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://localhost/containers/json", nil)
-	if err != nil {
-		return nil, err
+func Uptime(root string) (float64, bool) {
+	data, err := os.ReadFile(filepath.Join(root, "uptime"))
+	fields := strings.Fields(string(data))
+	if err != nil || len(fields) == 0 {
+		return 0, false
 	}
-	resp, err := tr.RoundTrip(req)
-	if err != nil {
-		return nil, errors.New("Docker socket unavailable")
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("Docker HTTP %d", resp.StatusCode)
-	}
-	var rows []struct {
-		ID      string `json:"Id"`
-		Names   []string
-		Image   string
-		ImageID string
-	}
-	dec := json.NewDecoder(io.LimitReader(resp.Body, 64<<20))
-	if dec.Decode(&rows) != nil || rows == nil || dec.Decode(new(any)) != io.EOF {
-		return nil, errors.New("invalid Docker response")
-	}
-	result := map[string]*container{}
-	for _, row := range rows {
-		if !wanted[row.ID] || row.Image == "" {
-			continue
-		}
-		var name string
-		if len(row.Names) > 0 {
-			name = strings.TrimLeft(row.Names[0], "/")
-		}
-		result[row.ID] = &container{name, row.Image, row.ImageID}
-	}
-	return result, nil
+	up, err := strconv.ParseFloat(fields[0], 64)
+	return up, err == nil && up >= 0 && !math.IsInf(up, 0)
 }

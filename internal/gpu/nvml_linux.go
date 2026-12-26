@@ -1,9 +1,6 @@
 //go:build linux && cgo
 
-package main
-
-// #include <unistd.h>
-import "C"
+package gpu
 
 import (
 	"cmp"
@@ -13,8 +10,6 @@ import (
 
 	"github.com/NVIDIA/go-nvml/pkg/nvml"
 )
-
-func clockTicks() float64 { return float64(C.sysconf(C._SC_CLK_TCK)) }
 
 type driver interface {
 	Init() nvml.Return
@@ -28,16 +23,16 @@ type nvidia struct {
 	ready bool
 }
 
-func newReader() gpuReader { return &nvidia{lib: nvml.New()} }
+func NewReader() Reader { return &nvidia{lib: nvml.New()} }
 
-func (n *nvidia) close() {
+func (n *nvidia) Close() {
 	if n.ready {
 		n.lib.Shutdown()
 		n.ready = false
 	}
 }
 
-func (n *nvidia) read(since uint64) ([]device, []string) {
+func (n *nvidia) Read(since uint64) ([]Device, []string) {
 	if !n.ready {
 		if rc := n.lib.Init(); rc != nvml.SUCCESS {
 			return nil, []string{"NVML: " + rc.Error()}
@@ -47,13 +42,13 @@ func (n *nvidia) read(since uint64) ([]device, []string) {
 	count, rc := n.lib.DeviceGetCount()
 	if rc != nvml.SUCCESS {
 		msg := rc.Error()
-		n.close()
+		n.Close()
 		return nil, []string{"NVML: " + msg}
 	}
 	if count == 0 {
 		return nil, []string{"NVML: no visible devices"}
 	}
-	var devices []device
+	var devices []Device
 	var failures []string
 	for i := range count {
 		d, err := n.readDevice(i, since)
@@ -66,29 +61,29 @@ func (n *nvidia) read(since uint64) ([]device, []string) {
 	return devices, failures
 }
 
-func (n *nvidia) readDevice(index int, since uint64) (device, error) {
+func (n *nvidia) readDevice(index int, since uint64) (Device, error) {
 	h, rc := n.lib.DeviceGetHandleByIndex(index)
 	if rc != nvml.SUCCESS {
-		return device{}, rc
+		return Device{}, rc
 	}
 	uuid, rc := h.GetUUID()
 	if rc != nvml.SUCCESS {
-		return device{}, rc
+		return Device{}, rc
 	}
 	compute, rc := h.GetComputeRunningProcesses()
 	if rc != nvml.SUCCESS {
-		return device{}, rc
+		return Device{}, rc
 	}
 	graphics, rc := h.GetGraphicsRunningProcesses()
 	if rc != nvml.SUCCESS && rc != nvml.ERROR_NOT_SUPPORTED {
-		return device{}, rc
+		return Device{}, rc
 	}
-	byPID := map[uint32]*process{}
+	byPID := map[uint32]*Process{}
 	add := func(kind string, rows []nvml.ProcessInfo) {
 		for _, row := range rows {
 			p := byPID[row.Pid]
 			if p == nil {
-				p = &process{PID: row.Pid, Context: kind}
+				p = &Process{PID: row.Pid, Context: kind}
 				byPID[row.Pid] = p
 			} else if p.Context == "compute" && kind == "graphics" {
 				p.Context = "compute+graphics"
@@ -101,7 +96,7 @@ func (n *nvidia) readDevice(index int, since uint64) (device, error) {
 	}
 	add("compute", compute)
 	add("graphics", graphics)
-	d := device{index: index, uuid: uuid}
+	d := Device{Index: index, UUID: uuid}
 	if len(byPID) == 0 {
 		return d, nil
 	}
@@ -117,8 +112,8 @@ func (n *nvidia) readDevice(index int, since uint64) (device, error) {
 		}
 	}
 	for _, p := range byPID {
-		d.processes = append(d.processes, *p)
+		d.Processes = append(d.Processes, *p)
 	}
-	slices.SortFunc(d.processes, func(a, b process) int { return cmp.Compare(a.PID, b.PID) })
+	slices.SortFunc(d.Processes, func(a, b Process) int { return cmp.Compare(a.PID, b.PID) })
 	return d, nil
 }

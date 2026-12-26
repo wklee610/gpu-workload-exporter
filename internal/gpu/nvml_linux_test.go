@@ -1,6 +1,6 @@
 //go:build linux && cgo
 
-package main
+package gpu
 
 import (
 	"math"
@@ -55,11 +55,11 @@ func TestContextsAndLatestSM(t *testing.T) {
 		},
 	}
 	n := nvidia{lib: &fakeDriver{devices: []*fakeDevice{d}}}
-	got, errs := n.read(5)
-	if len(errs) != 0 || len(got) != 1 || len(got[0].processes) != 2 || d.since != 5 {
+	got, errs := n.Read(5)
+	if len(errs) != 0 || len(got) != 1 || len(got[0].Processes) != 2 || d.since != 5 {
 		t.Fatalf("%+v %v", got, errs)
 	}
-	a, b := got[0].processes[0], got[0].processes[1]
+	a, b := got[0].Processes[0], got[0].Processes[1]
 	if a.PID != 100 || a.Context != "compute+graphics" || *a.Memory != 128 || *a.SM != 0.67 || b.Context != "graphics" || b.Memory != nil || b.SM != nil {
 		t.Fatalf("%+v %+v", a, b)
 	}
@@ -71,11 +71,11 @@ func TestUnsupportedAndLostGPU(t *testing.T) {
 		{uuid: "GPU-1", computeRC: nvml.ERROR_GPU_IS_LOST},
 		{uuid: "GPU-2"},
 	}}}
-	devices, errs := n.read(5)
-	if len(errs) != 1 || !strings.Contains(errs[0], "GPU 1") || len(devices) != 2 || devices[1].uuid != "GPU-2" || len(devices[1].processes) != 0 {
+	devices, errs := n.Read(5)
+	if len(errs) != 1 || !strings.Contains(errs[0], "GPU 1") || len(devices) != 2 || devices[1].UUID != "GPU-2" || len(devices[1].Processes) != 0 {
 		t.Fatalf("%+v %v", devices, errs)
 	}
-	if p := devices[0].processes[0]; p.Memory != nil || p.SM != nil {
+	if p := devices[0].Processes[0]; p.Memory != nil || p.SM != nil {
 		t.Fatalf("%+v", p)
 	}
 }
@@ -83,24 +83,24 @@ func TestUnsupportedAndLostGPU(t *testing.T) {
 func TestDriverRecovery(t *testing.T) {
 	lib := &fakeDriver{initRC: nvml.ERROR_LIBRARY_NOT_FOUND}
 	n := nvidia{lib: lib}
-	if _, errs := n.read(0); len(errs) == 0 || n.ready {
+	if _, errs := n.Read(0); len(errs) == 0 || n.ready {
 		t.Fatal("ignored missing library")
 	}
 	lib.initRC = nvml.SUCCESS
-	if _, errs := n.read(0); len(errs) == 0 {
+	if _, errs := n.Read(0); len(errs) == 0 {
 		t.Fatal("ignored zero devices")
 	}
 	lib.countRC = nvml.ERROR_DRIVER_NOT_LOADED
-	if _, errs := n.read(0); len(errs) == 0 || n.ready || lib.shutdowns != 1 {
+	if _, errs := n.Read(0); len(errs) == 0 || n.ready || lib.shutdowns != 1 {
 		t.Fatal("failed to reset driver")
 	}
 	lib.countRC = nvml.SUCCESS
 	lib.devices = []*fakeDevice{{uuid: "GPU-0"}}
-	if ds, errs := n.read(0); len(errs) != 0 || len(ds) != 1 {
+	if ds, errs := n.Read(0); len(errs) != 0 || len(ds) != 1 {
 		t.Fatal("did not recover")
 	}
-	n.close()
-	n.close()
+	n.Close()
+	n.Close()
 	if lib.shutdowns != 2 {
 		t.Fatal("shutdown not idempotent")
 	}

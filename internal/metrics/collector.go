@@ -1,36 +1,49 @@
-package main
+// Package metrics exports workload snapshots as Prometheus gauges.
+package metrics
 
 import (
+	"net/http"
 	"strconv"
 	"sync/atomic"
 
 	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+
+	"github.com/wklee610/gpu-workload-exporter/internal/metadata"
+	"github.com/wklee610/gpu-workload-exporter/internal/workload"
 )
 
-// The poller owns mutable state. A scrape takes exactly one immutable snapshot.
-type collector struct {
-	current                                               atomic.Pointer[snapshot]
-	source                                                string
-	command                                               bool
-	build, last, health, count, info, memory, sm, running *prometheus.Desc
+// Collector publishes one immutable snapshot per scrape.
+type Collector struct {
+	current         atomic.Pointer[workload.Snapshot]
+	version, source string
+	command         bool
+
+	build, last, health *prometheus.Desc
+	count, info         *prometheus.Desc
+	memory, sm, running *prometheus.Desc
 }
+
+// Update replaces the previous poll, removing stale PID labels in one step.
+func (c *Collector) Update(s *workload.Snapshot) { c.current.Store(s) }
 
 func desc(name, help string, labels ...string) *prometheus.Desc {
 	return prometheus.NewDesc("gpu_workload_"+name, help, labels, nil)
 }
 
-func newCollector(c config, initial *snapshot) *collector {
+// New describes the metrics once and starts with an initial complete poll.
+func New(version string, demo, includeCommand bool, initial *workload.Snapshot) *Collector {
 	source := "nvml"
-	if c.demo {
+	if demo {
 		source = "demo"
 	}
 	keys := []string{"gpu", "uuid", "pid"}
 	fields := append(keys, "context", "uid", "username", "process", "container_id", "container_name", "image", "image_id")
-	if c.command {
+	if includeCommand {
 		fields = append(fields, "command")
 	}
-	col := &collector{
-		source: source, command: c.command,
+	col := &Collector{
+		version: version, source: source, command: includeCommand,
 		build:   desc("build_info", "Exporter version and data source.", "version", "source"),
 		last:    desc("last_poll_timestamp_seconds", "Unix time when the latest completed poll started."),
 		health:  desc("collector_success", "Whether collection completed without errors.", "collector"),
@@ -44,18 +57,18 @@ func newCollector(c config, initial *snapshot) *collector {
 	return col
 }
 
-func (c *collector) Describe(ch chan<- *prometheus.Desc) {
+func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	for _, d := range []*prometheus.Desc{c.build, c.last, c.health, c.count, c.info, c.memory, c.sm, c.running} {
 		ch <- d
 	}
 }
 
-func (c *collector) Collect(ch chan<- prometheus.Metric) {
+func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	s := c.current.Load()
 	send := func(d *prometheus.Desc, v float64, labels ...string) {
 		ch <- prometheus.MustNewConstMetric(d, prometheus.GaugeValue, v, labels...)
 	}
-	send(c.build, 1, version, c.source)
+	send(c.build, 1, c.version, c.source)
 	send(c.last, s.Timestamp)
 	for name, errs := range s.Errors {
 		success := 1.0
@@ -68,7 +81,7 @@ func (c *collector) Collect(ch chan<- prometheus.Metric) {
 	for _, w := range s.Workloads {
 		counts[w.UUID]++
 		p, id := w.Process, w.Identity
-		var ctr container
+		var ctr metadata.Container
 		if w.Container != nil {
 			ctr = *w.Container
 		}
@@ -91,4 +104,13 @@ func (c *collector) Collect(ch chan<- prometheus.Metric) {
 	for uuid, index := range s.Devices {
 		send(c.count, float64(counts[uuid]), strconv.Itoa(index), uuid)
 	}
+}
+
+// Handler serves the exporter registry at /metrics.
+func (col *Collector) Handler() http.Handler {
+	registry := prometheus.NewRegistry()
+	registry.MustRegister(col)
+	mux := http.NewServeMux()
+	mux.Handle("GET /metrics", promhttp.HandlerFor(registry, promhttp.HandlerOpts{}))
+	return mux
 }

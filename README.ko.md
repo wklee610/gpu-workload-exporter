@@ -23,7 +23,7 @@ Grafana의 **Dashboards → New → Import**에서 ID **26296**을 입력하고 
 
 0.0.2부터 Go로 빌드합니다. 기존 Docker 이미지는 태그를 `0.0.2`로 바꾸면 됩니다. Prometheus 설정, 실행 옵션, JSON 필드, 메트릭, Grafana 대시보드는 그대로 사용합니다. 되돌릴 때는 이미지 태그를 `0.0.1`로 지정하세요.
 
-기존에 pip로 설치했다면 [GitHub 릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2)에서 Linux AMD64 또는 ARM64 압축 파일과 `SHA256SUMS`를 받으세요. 0.0.2는 Python 패키지를 제공하지 않습니다. 바이너리는 Debian 12의 glibc를 사용해 빌드했습니다. 호스트의 glibc가 호환되지 않으면 컨테이너를 사용하거나 Linux에서 Go 1.26과 C 컴파일러로 `CGO_ENABLED=1 go build -o gpu-workload-exporter .`를 실행하세요. GPU를 수집하려면 NVIDIA 드라이버와 NVML이 필요합니다.
+기존에 pip로 설치했다면 [GitHub 릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2)에서 Linux AMD64 또는 ARM64 압축 파일과 `SHA256SUMS`를 받으세요. 0.0.2는 Python 패키지를 제공하지 않습니다. 바이너리는 Debian 12의 glibc를 사용해 빌드했습니다. 호스트의 glibc가 호환되지 않으면 컨테이너를 사용하거나 Linux에서 Go 1.26과 C 컴파일러로 `CGO_ENABLED=1 go build -o gpu-workload-exporter ./cmd/gpu-workload-exporter`를 실행하세요. GPU를 수집하려면 NVIDIA 드라이버와 NVML이 필요합니다.
 
 ## Docker Hub에서 바로 실행하기
 
@@ -103,6 +103,15 @@ docker compose exec -T gpu-workload-exporter gpu-workload-exporter \
 4. [알림 예시](examples/alerts.yml)를 중앙 Prometheus에서 검토합니다. 실제 알림 전송에는 기존 Alertmanager 연동이 필요합니다. Grafana 관리형 알림을 쓰면 예시의 PromQL과 지속 시간을 Grafana에 설정합니다.
 
 GPU 전체 사용률 5% 미만과 VRAM 8 GiB 이상 점유가 한 시간 지속되면 검토 대상으로 표시합니다. 상시 추론 서버 등 정상적으로 대기하는 작업을 제외하고, 온도 기준은 GPU 모델별로 조정하세요. 자동으로 프로세스를 종료하지 않습니다.
+
+## 소스 구조
+
+실행 진입점과 HTTP 서버는 [cmd/gpu-workload-exporter](cmd/gpu-workload-exporter/)에 있습니다. [internal](internal/)은 GPU 수집(`gpu`), Linux·Docker 정보 조회(`metadata`), 스냅샷 구성(`workload`), Prometheus 출력(`metrics`)으로 나뉩니다. 테스트는 각 패키지에서 관리합니다.
+
+```bash
+go run ./cmd/gpu-workload-exporter --demo --once
+go test -race ./...
+```
 
 ## 배포 전 점검
 

@@ -4,13 +4,14 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 FROM deps AS build
-COPY *.go ./
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
 RUN --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/gpu-workload-exporter .
+    CGO_ENABLED=1 go build -trimpath -ldflags="-s -w" -o /out/gpu-workload-exporter ./cmd/gpu-workload-exporter
 # Ship the licenses of modules actually linked into the exporter.
 RUN set -eu; \
     cp "$(go env GOROOT)/LICENSE" /out/THIRD_PARTY_NOTICES; \
-    go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' . > /tmp/modules; \
+    go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/gpu-workload-exporter > /tmp/modules; \
     sort -u /tmp/modules | while read -r module version dir; do \
       printf '\n\n%s %s\n' "$module" "$version"; \
       cat "$dir"/LICENSE*; \

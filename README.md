@@ -110,7 +110,7 @@ tar -xzf gpu-workload-exporter_0.0.2_linux_amd64.tar.gz
 ./gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
 ```
 
-To build locally, use Go 1.26 with a C compiler and run `CGO_ENABLED=1 go build -o gpu-workload-exporter .` on Linux. Other platforms support the demo only. The CLI defaults to the address, port and interval above. Use `--proc` and `--passwd` to override `/proc` and `/etc/passwd`. Use `--once` for JSON with exit code 1 on incomplete collection. Run `gpu-workload-exporter --help` for all options.
+To build locally, use Go 1.26 with a C compiler and run `CGO_ENABLED=1 go build -o gpu-workload-exporter ./cmd/gpu-workload-exporter` on Linux. Other platforms support the demo only. The CLI defaults to the address, port and interval above. Use `--proc` and `--passwd` to override `/proc` and `/etc/passwd`. Use `--once` for JSON with exit code 1 on incomplete collection. Run `gpu-workload-exporter --help` for all options.
 
 ## Metrics
 
@@ -155,11 +155,19 @@ gpu_workload_memory_bytes / 1024^3
 
 ## Development
 
+| Directory | Responsibility |
+| --- | --- |
+| [cmd/gpu-workload-exporter](cmd/gpu-workload-exporter/) | CLI flags, polling and HTTP server lifecycle |
+| [internal/gpu](internal/gpu/) | NVIDIA NVML device and process sampling |
+| [internal/metadata](internal/metadata/) | Linux procfs, passwd and Docker metadata |
+| [internal/workload](internal/workload/) | Join GPU samples and host identities into snapshots |
+| [internal/metrics](internal/metrics/) | Prometheus collector and metrics handler |
+
 ```sh
 go mod verify
 go vet ./...
 go test -race ./...
-go run . --demo --once
+go run ./cmd/gpu-workload-exporter --demo --once
 promtool check config examples/prometheus.yml
 promtool check rules examples/alerts.yml
 promtool test rules examples/rules.test.yml
