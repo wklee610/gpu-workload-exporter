@@ -151,10 +151,6 @@ kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 
 네임스페이스에서 `hostPID`와 호스트 `/etc/passwd`의 읽기 전용 마운트를 허용해야 합니다. 차트는 Docker 소켓을 연결하지 않으며 containerd 이미지와 Kubernetes 작업 제출자를 수집하지 않습니다. Prometheus Operator 또는 Grafana 사이드카를 쓴다면 [ServiceMonitor와 대시보드 설정 예시](charts/gpu-workload-exporter/README.md#prometheus-operator-and-grafana)를 참고하세요.
 
-### 0.0.1에서 업그레이드
-
-0.0.2부터 Go 바이너리와 Docker 이미지를 제공합니다. pip로 설치했다면 Linux 바이너리나 컨테이너로 전환하세요. 기존 실행 옵션, JSON 필드, 지표와 대시보드는 그대로 사용할 수 있습니다. 이전 버전으로 돌아가려면 [0.0.1 릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.1) 또는 이미지 태그 `0.0.1`을 사용하세요.
-
 ## 한계
 
 - **사용자**는 호스트에서 관측한 Linux 유효 UID를 기준으로 표시합니다. 컨테이너가 root로 실행될 수 있으므로 실제 요청자는 컨테이너 ID와 인증된 실행 기록을 함께 확인하세요.

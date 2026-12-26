@@ -151,10 +151,6 @@ kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 
 The namespace must allow `hostPID` and a read-only host `/etc/passwd` mount. The chart does not mount a Docker socket or resolve containerd images or Kubernetes submitters. See the [ServiceMonitor and Grafana sidecar example](charts/gpu-workload-exporter/README.md#prometheus-operator-and-grafana) to enable either integration.
 
-### Upgrading from 0.0.1
-
-Version 0.0.2 ships a Go binary and Docker image. If you used pip, switch to the Linux binary or container. CLI flags, JSON fields, metrics and dashboards are compatible. To roll back, use the [0.0.1 release](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.1) or image tag `0.0.1`.
-
 ## Limitations
 
 - **Identity** comes from the effective Linux UID. A container may run as root. Use authenticated launch records and the container ID to identify who submitted it.
