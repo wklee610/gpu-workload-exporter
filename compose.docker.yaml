@@ -12,3 +12,4 @@ services:
       - /host/etc/passwd
       - --docker-socket
       - /var/run/docker.sock
+      - "--docker-owner-label=${GPU_OWNER_LABEL-gpu.owner}"

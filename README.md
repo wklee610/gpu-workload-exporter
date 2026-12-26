@@ -23,11 +23,23 @@ Run one exporter on each Linux GPU host. Every five seconds by default, it joins
 | Linux procfs and passwd | Host PID, effective UID, username, process name and age, optional command line |
 | Docker | Container ID from cgroups, plus container name, image reference and image ID when Docker API access is enabled |
 
+### Username and initiator
+
+`username` is the effective Linux account running the process. `initiator` identifies the login account or the reported Docker owner. A training process running under `sudo` might show `username="root"` and `initiator="alice"`.
+
+| Source | How the initiator is resolved |
+| --- | --- |
+| **loginuid** | For host processes, map `/proc/<pid>/loginuid` through the host passwd file. Keep the numeric UID when a name is unavailable. UID 0 is valid. |
+| **docker_label** | For recognized Docker containers, read the selected label (default `gpu.owner`) with [Docker metadata enabled](#include-docker-names-and-images). Treat the value as self-reported. |
+| **unknown** | Leave `initiator` empty when the login UID is missing or unset (4294967295), or when the container has no usable owner label. A daemon login UID never identifies a Docker submitter. |
+
 ## Grafana dashboard
 
 [![Grafana dashboard showing GPU usage by user, process and host with simulated data](grafana/preview.png)](grafana/)
 
 In Grafana, open **Dashboards → New → Import**, enter **26296** or upload the [dashboard JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json), then select Prometheus. The preview uses simulated data from four hosts. The temperature panel needs DCGM Exporter.
+
+The **Running workloads** table separates **Username**, **Initiator**, **Source** and **Login UID**. Compare **VRAM by username** with **VRAM by initiator**. Only known initiators contribute to the latter. For an existing installation, re-import the dashboard and update the [recording rules](examples/rules.yml) if you forward only aggregates.
 
 If several hosts share the same `instance` value, set `host_label` in **Dashboard settings → Variables** to the name of your unique server label, such as `hostname`. See the [dashboard notes](grafana/) for panel requirements.
 
@@ -46,7 +58,7 @@ Scrapes read the latest completed snapshot. Each device uses `gpu` (local index)
 | `gpu_workload_sm_utilization_ratio` | Latest available per-process SM sample in the polling window, from 0 to 1 |
 | `gpu_workload_running_seconds` | Linux process age, which can exceed time using the GPU |
 
-Only the info series adds `context`, `uid`, `username`, `process`, `container_id`, `container_name`, `image`, `image_id` and optionally `command`. Unavailable identity fields are empty. If a username cannot be resolved from the passwd file, the exporter reports the numeric UID. Docker collection is successful by default when no Docker IDs need lookup.
+Only the info series adds `context`, `uid`, `username`, `loginuid`, `initiator`, `initiator_source`, `process`, `container_id`, `container_name`, `image`, `image_id` and optionally `command`. Unavailable identity fields are empty. If a username cannot be resolved from the passwd file, the exporter reports the numeric UID. Docker collection is successful by default when no Docker IDs need lookup.
 
 ## Prometheus and alerts
 
@@ -61,7 +73,7 @@ This query shows GiB per process with user and image labels. For a central query
 
 ```promql
 gpu_workload_memory_bytes / 1024^3
-  * on (job, instance, gpu, uuid, pid) group_left (username, process, container_name, image)
+  * on (job, instance, gpu, uuid, pid) group_left (username, initiator, initiator_source, process, container_name, image)
     gpu_workload_process_info
 ```
 
@@ -78,16 +90,16 @@ Adjust thresholds for each GPU model and exclude workloads expected to wait, suc
 
 ## Deployment
 
-The [Docker image](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags) and [release binaries](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2) support Linux AMD64 and ARM64. Use [Docker Compose](#deploy-on-an-nvidia-host), a [Linux binary](#run-directly-on-linux) or [Helm](#install-with-helm).
+The [Docker image](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags) and [release binaries](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.3) support Linux AMD64 and ARM64. Use [Docker Compose](#deploy-on-an-nvidia-host), a [Linux binary](#run-directly-on-linux) or [Helm](#install-with-helm).
 
 ### Try it without a GPU
 
 The first `docker run` prints a JSON snapshot with two synthetic processes. The second serves [sample metrics](http://127.0.0.1:9837/metrics). Demo mode skips host and driver access.
 
 ```sh
-docker pull wklee610/gpu-workload-exporter:0.0.2
-docker run --rm wklee610/gpu-workload-exporter:0.0.2 --demo --once
-docker run --rm -p 127.0.0.1:9837:9837 wklee610/gpu-workload-exporter:0.0.2 --demo --listen 0.0.0.0
+docker pull wklee610/gpu-workload-exporter:0.0.3
+docker run --rm wklee610/gpu-workload-exporter:0.0.3 --demo --once
+docker run --rm -p 127.0.0.1:9837:9837 wklee610/gpu-workload-exporter:0.0.3 --demo --listen 0.0.0.0
 ```
 
 ### Deploy on an NVIDIA host
@@ -112,6 +124,14 @@ export DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
 docker compose -f compose.yaml -f compose.docker.yaml up -d --build
 ```
 
+Specify the owner on the **GPU workload container** when creating it. The example assumes `IMAGE` names your GPU image.
+
+```sh
+docker run --gpus all --label "gpu.owner=$(id -un)" "$IMAGE"
+```
+
+Use `--docker-owner-label=team.owner` on the exporter or set `GPU_OWNER_LABEL=team.owner` for the Compose overlay to select a different key. An empty value disables owner lookup. Only the selected value is exposed. Use a short account name (up to 128 characters, no spaces). Existing containers need to be recreated to change their labels. A label cannot verify who later ran `docker exec`.
+
 #### Inspect full commands on demand
 
 With the overlay running, request a single local JSON snapshot. Omit `--docker-socket` for the base service. This leaves the running exporter configuration unchanged.
@@ -126,11 +146,11 @@ docker compose exec -T gpu-workload-exporter gpu-workload-exporter \
 
 ### Run directly on Linux
 
-Download the archive for your architecture and `SHA256SUMS` from the [release](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2). Run these commands in the download directory, replacing `amd64` with `arm64` as needed.
+Download the archive for your architecture and `SHA256SUMS` from the [release](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.3). Run these commands in the download directory, replacing `amd64` with `arm64` as needed.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf gpu-workload-exporter_0.0.2_linux_amd64.tar.gz
+tar -xzf gpu-workload-exporter_0.0.3_linux_amd64.tar.gz
 ./gpu-workload-exporter --once
 ./gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
 ```
@@ -144,7 +164,7 @@ The [chart](charts/gpu-workload-exporter/) deploys a DaemonSet and a headless Se
 ```sh
 helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
 helm repo update gwe
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2 \
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.3 \
   --namespace monitoring --create-namespace
 kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 ```
@@ -153,7 +173,7 @@ The namespace must allow `hostPID` and a read-only host `/etc/passwd` mount. The
 
 ## Limitations
 
-- **Identity** comes from the effective Linux UID. A container may run as root. Use authenticated launch records and the container ID to identify who submitted it.
+- **Identity** comes from the effective Linux UID. A container may run as root. Login UID depends on host login configuration. Docker labels can be supplied by users or inherited from an image. Verify attribution against authenticated launch records before acting.
 - **Commands** reflect the current arguments in `/proc/<pid>/cmdline` with shell quoting. Processes can rewrite them. Notebook cells and shell history are outside this view.
 - **Sampling** can miss short jobs. Restricted procfs access, PID reuse and container removal can leave incomplete metadata. The exporter keeps no execution audit log.
 - **Missing samples** for SM or memory are omitted. A missing value does not establish inactivity. Driver support varies with MIG and MPS. The exporter reports physical GPU UUIDs without attributing individual MIG instances or MPS clients.
@@ -173,8 +193,8 @@ Build from the repository root with Go 1.26 and a C compiler on Linux, or use Do
 
 ```sh
 CGO_ENABLED=1 go build -o gpu-workload-exporter ./cmd/gpu-workload-exporter
-docker build -t gpu-workload-exporter:0.0.2 .
-docker run --rm gpu-workload-exporter:0.0.2 --demo --once --include-command
+docker build -t gpu-workload-exporter:0.0.3 .
+docker run --rm gpu-workload-exporter:0.0.3 --demo --once --include-command
 ```
 
 The tests use NVML fixtures, temporary procfs files and a local Unix socket. Use `promtool` to validate the Prometheus examples.

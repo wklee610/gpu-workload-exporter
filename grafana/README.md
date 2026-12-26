@@ -12,6 +12,10 @@ The preview uses synthetic data. All panels use built-in Grafana visualizations 
 
 The VRAM panels accept raw per-process series or the aggregated memory series from [the recording rules](../examples/rules.yml). The workload table and SM panels require per-PID data. If you filter those metrics out of central storage, use a local Prometheus for process detail. A dash means a sample is unavailable.
 
+With exporter 0.0.3, **Username** shows the effective account, while **Initiator** and **Source** show attribution from the host login UID or a user-supplied Docker label. **Login UID** is the numeric audit login UID when available. For recognized Docker containers only the owner label can supply the initiator. A missing initiator is excluded from the initiator count and memory chart. The username and total memory panels still include that workload.
+
+Re-import dashboard 26296 to update an existing copy. When sending only aggregates, install the updated [recording rules](../examples/rules.yml) on each host to forward `gpu_workload:initiator_memory_bytes:sum`. The new panels can also query raw per-process series directly.
+
 The command column only appears when the exporter explicitly exposes the `command` label. Avoid enabling it on shared dashboards. The effective UID may be different from the user who started a container.
 
 For a provisioned dashboard, replace `${DS_PROMETHEUS}` with the actual Prometheus data source UID, or use the chart's `dashboard.datasourceUid` option. Tested on Grafana 12.3.1 and Prometheus 3.5.0.

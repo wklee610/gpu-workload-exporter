@@ -9,6 +9,14 @@ groups:
             * on (job, instance, gpu, uuid, pid) group_left (uid, username, image)
               gpu_workload_process_info{job="gpu-workload-exporter"}
           )
+      # Keep reported initiators separate from effective accounts and omit unknowns.
+      - record: gpu_workload:initiator_memory_bytes:sum
+        expr: |
+          sum by (job, instance, gpu, uuid, initiator, initiator_source) (
+            gpu_workload_memory_bytes{job="gpu-workload-exporter"}
+            * on (job, instance, gpu, uuid, pid) group_left (initiator, initiator_source)
+              gpu_workload_process_info{job="gpu-workload-exporter",initiator!=""}
+          )
       - record: gpu_workload:graphics_processes:count
         expr: |
           count by (job, instance, gpu, uuid) (

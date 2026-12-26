@@ -11,12 +11,15 @@ import (
 )
 
 type Identity struct {
-	UID         string  `json:"uid"`
-	Username    string  `json:"username"`
-	Process     string  `json:"process"`
-	ContainerID string  `json:"container_id"`
-	Start       *uint64 `json:"start_ticks"`
-	Command     string  `json:"command"`
+	UID             string  `json:"uid"`
+	Username        string  `json:"username"`
+	LoginUID        string  `json:"loginuid"`
+	Initiator       string  `json:"initiator"`
+	InitiatorSource string  `json:"initiator_source"`
+	Process         string  `json:"process"`
+	ContainerID     string  `json:"container_id"`
+	Start           *uint64 `json:"start_ticks"`
+	Command         string  `json:"command"`
 }
 
 var (
@@ -110,7 +113,22 @@ func readIdentity(readFile func(string) ([]byte, error), dir string, users map[s
 		}
 	}
 	id.Process = strings.TrimSuffix(read("comm"), "\n")
-	id.ContainerID = dockerID(read("cgroup"))
+	cgroup := read("cgroup")
+	id.ContainerID = dockerID(cgroup)
+	// An unreadable cgroup must not turn a container into a host login.
+	if cgroup != "" {
+		if raw, err := readFile(filepath.Join(dir, "loginuid")); err == nil {
+			id.LoginUID = loginUID(string(raw))
+		}
+	}
+	id.InitiatorSource = "unknown"
+	if id.ContainerID == "" && id.LoginUID != "" {
+		id.Initiator = users[id.LoginUID]
+		if id.Initiator == "" {
+			id.Initiator = id.LoginUID
+		}
+		id.InitiatorSource = "loginuid"
+	}
 	if command {
 		id.Command = quoteCommand(read("cmdline"))
 		complete = complete && id.Command != ""
@@ -120,6 +138,16 @@ func readIdentity(readFile func(string) ([]byte, error), dir string, users map[s
 		return Identity{}, false
 	}
 	return id, complete && id.UID != "" && id.Process != ""
+}
+
+// loginUID is optional. PAM may not have set an audit UID, and some
+// hosts disable this procfs entry entirely. 0 is a valid login UID.
+func loginUID(raw string) string {
+	n, err := strconv.ParseUint(strings.TrimSpace(raw), 10, 32)
+	if err != nil || n == math.MaxUint32 {
+		return ""
+	}
+	return strconv.FormatUint(n, 10)
 }
 
 func Uptime(root string) (float64, bool) {

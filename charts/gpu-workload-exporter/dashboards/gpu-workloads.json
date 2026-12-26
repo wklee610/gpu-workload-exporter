@@ -42,10 +42,10 @@
     }
   ],
   "title": "NVIDIA GPU Workloads",
-  "description": "Linux users, Docker images, VRAM and process activity from GPU Workload Exporter. Optional temperature from DCGM.",
+  "description": "Compare execution usernames with reported initiators, Docker images, VRAM and NVIDIA GPU activity. Optional temperature from DCGM.",
   "uid": "gpu-workload-exporter",
   "id": null,
-  "version": 1,
+  "version": 2,
   "schemaVersion": 39,
   "tags": [
     "gpu",
@@ -226,7 +226,7 @@
       "gridPos": {
         "x": 4,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -276,11 +276,11 @@
     },
     {
       "id": 3,
-      "title": "Linux users",
-      "description": "Distinct observed usernames, including numeric UID fallbacks. Usernames can repeat across hosts.",
+      "title": "Usernames",
+      "description": "Distinct Linux execution accounts. The effective UID can be root even when someone else started the work.",
       "type": "stat",
       "gridPos": {
-        "x": 9,
+        "x": 8,
         "y": 0,
         "w": 4,
         "h": 4
@@ -331,14 +331,70 @@
       }
     },
     {
+      "id": 11,
+      "title": "Initiators",
+      "description": "Distinct reported initiator names. Missing identities are excluded. Docker labels are self-reported.",
+      "type": "stat",
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "count(count by (initiator) (gpu_workload_process_info{job=~\"$job\",${host_label:raw}=~\"$node\",uuid=~\"$gpu\",initiator!=\"\"} or gpu_workload:initiator_memory_bytes:sum{job=~\"$job\",${host_label:raw}=~\"$node\",uuid=~\"$gpu\",initiator!=\"\"}))",
+          "legendFormat": "",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value",
+        "reduceOptions": {
+          "values": false,
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": ""
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "yellow"
+          },
+          "mappings": [],
+          "noValue": "—"
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 4,
       "title": "Allocated VRAM",
       "description": "Sum of GPU memory attributed to workloads.",
       "type": "stat",
       "gridPos": {
-        "x": 13,
+        "x": 16,
         "y": 0,
-        "w": 6,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -392,9 +448,9 @@
       "description": "Largest available process utilization sample. Missing samples stay blank.",
       "type": "stat",
       "gridPos": {
-        "x": 19,
+        "x": 20,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -444,13 +500,13 @@
     },
     {
       "id": 6,
-      "title": "VRAM by Linux user",
+      "title": "VRAM by username",
       "description": "Ten largest allocations at each evaluation time. Uses local recording rules when available.",
       "type": "timeseries",
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 12,
+        "w": 8,
         "h": 9
       },
       "targets": [
@@ -512,14 +568,83 @@
       }
     },
     {
+      "id": 12,
+      "title": "VRAM by initiator",
+      "description": "Top allocations by reported initiator and source. Docker labels are self-reported. Unattributed memory remains in the username and GPU panels.",
+      "type": "timeseries",
+      "gridPos": {
+        "x": 8,
+        "y": 4,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "topk(10, sum by (initiator, initiator_source) (gpu_workload:initiator_memory_bytes:sum{job=~\"$job\",${host_label:raw}=~\"$node\",uuid=~\"$gpu\",initiator!=\"\"} or on(job, ${host_label:raw}, uuid, gpu) (gpu_workload_memory_bytes{job=~\"$job\",${host_label:raw}=~\"$node\",uuid=~\"$gpu\"} * on (job, ${host_label:raw}, uuid, gpu, pid) group_left(initiator, initiator_source) gpu_workload_process_info{job=~\"$job\",${host_label:raw}=~\"$node\",uuid=~\"$gpu\",initiator!=\"\"})))",
+          "legendFormat": "{{initiator}} · {{initiator_source}}",
+          "instant": false,
+          "range": true,
+          "format": "time_series",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "editorMode": "code"
+        }
+      ],
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "lastNotNull"
+          ],
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "linear",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisPlacement": "auto",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          },
+          "min": 0
+        },
+        "overrides": []
+      }
+    },
+    {
       "id": 7,
       "title": "Process activity",
       "description": "Ten highest sampled process SM fractions. Process-level metrics must reach this Prometheus server.",
       "type": "timeseries",
       "gridPos": {
-        "x": 12,
+        "x": 16,
         "y": 4,
-        "w": 12,
+        "w": 8,
         "h": 9
       },
       "targets": [
@@ -584,7 +709,7 @@
     {
       "id": 8,
       "title": "Running workloads",
-      "description": "One row per GPU and PID. The host account may differ from the Docker submitter. Full commands appear only when explicitly enabled. For large fleets, select a node first.",
+      "description": "Username is the effective host account. Initiator comes from the login UID or a self-reported Docker label. Missing attribution stays unknown. Login UID is the raw audit UID, not a Docker submitter. Commands are optional.",
       "type": "table",
       "gridPos": {
         "x": 0,
@@ -688,7 +813,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 150
+                "value": 115
               }
             ]
           },
@@ -700,14 +825,26 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 65
+                "value": 82
               }
             ]
           },
           {
             "matcher": {
               "id": "byName",
-              "options": "User"
+              "options": "Username"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 128
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Initiator"
             },
             "properties": [
               {
@@ -719,12 +856,24 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 127
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "Process"
             },
             "properties": [
               {
                 "id": "custom.width",
-                "value": 125
+                "value": 107
               }
             ]
           },
@@ -736,7 +885,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 80
               }
             ]
           },
@@ -748,7 +897,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 110
+                "value": 104
               },
               {
                 "id": "unit",
@@ -764,7 +913,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 85
+                "value": 77
               },
               {
                 "id": "unit",
@@ -780,7 +929,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 100
+                "value": 96
               },
               {
                 "id": "unit",
@@ -796,7 +945,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 155
+                "value": 122
               }
             ]
           },
@@ -808,7 +957,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 210
+                "value": 174
               }
             ]
           },
@@ -820,7 +969,19 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 120
+                "value": 107
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Login UID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 112
               }
             ]
           },
@@ -832,7 +993,7 @@
             "properties": [
               {
                 "id": "custom.width",
-                "value": 320
+                "value": 284
               }
             ]
           }
@@ -861,20 +1022,25 @@
               "instance": 0,
               "gpu": 1,
               "username": 2,
-              "process": 3,
-              "pid": 4,
-              "Value #B": 5,
-              "Value #C": 6,
-              "Value #D": 7,
-              "container_name": 8,
-              "image": 9,
-              "context": 10,
-              "command": 11
+              "initiator": 3,
+              "initiator_source": 4,
+              "process": 5,
+              "pid": 6,
+              "Value #B": 7,
+              "Value #C": 8,
+              "Value #D": 9,
+              "container_name": 10,
+              "image": 11,
+              "context": 12,
+              "loginuid": 13,
+              "command": 14
             },
             "renameByName": {
               "instance": "Instance",
               "gpu": "GPU",
-              "username": "User",
+              "username": "Username",
+              "initiator": "Initiator",
+              "initiator_source": "Source",
               "process": "Process",
               "pid": "PID",
               "Value #B": "VRAM",
@@ -883,6 +1049,7 @@
               "container_name": "Container",
               "image": "Image",
               "context": "Context",
+              "loginuid": "Login UID",
               "command": "Command"
             }
           }

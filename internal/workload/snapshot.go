@@ -40,6 +40,7 @@ type Sampler struct {
 	Reader                             gpu.Reader
 	Interval                           time.Duration
 	ProcRoot, PasswdFile, DockerSocket string
+	DockerOwnerLabel                   string
 	Demo, IncludeCommand               bool
 }
 
@@ -89,7 +90,7 @@ func (c Sampler) Sample(ctx context.Context) *Snapshot {
 	if c.DockerSocket != "" {
 		s.Errors["docker"] = []string{}
 		if len(wanted) > 0 {
-			containers, err = metadata.DockerList(ctx, c.DockerSocket, wanted)
+			containers, err = metadata.DockerList(ctx, c.DockerSocket, wanted, c.DockerOwnerLabel)
 			if err != nil {
 				s.Errors["docker"] = []string{"container list failed: " + err.Error()}
 			} else if len(containers) != len(wanted) {
@@ -100,13 +101,19 @@ func (c Sampler) Sample(ctx context.Context) *Snapshot {
 	for _, d := range devices {
 		for _, p := range d.Processes {
 			id := identities[p.PID]
+			container := containers[id.ContainerID]
+			// Docker runs jobs through a daemon. Its login UID does not
+			// identify the person who requested this container.
+			if container != nil && container.Owner != "" {
+				id.Initiator, id.InitiatorSource = container.Owner, "docker_label"
+			}
 			var age *float64
 			if ok && ticks > 0 && id.Start != nil {
 				age = new(max(0, uptime-float64(*id.Start)/ticks))
 			}
 			s.Workloads = append(s.Workloads, Workload{
 				GPU: d.Index, UUID: d.UUID, Process: p, Identity: id,
-				Container: containers[id.ContainerID], Running: age,
+				Container: container, Running: age,
 			})
 		}
 	}

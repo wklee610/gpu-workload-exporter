@@ -13,7 +13,7 @@ The exporter uses the host PID namespace and a read-only host passwd file. It ru
 ```sh
 helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
 helm repo update gwe
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.3
 ```
 
 To check a running pod, forward its port with `kubectl port-forward service/gwe-gpu-workload-exporter 9837:9837` and open `http://localhost:9837/metrics`. Check `gpu_workload_collector_success{collector="nvml"}` on each selected node. A responsive HTTP endpoint alone does not guarantee that NVML is visible.
@@ -23,7 +23,7 @@ To check a running pod, forward its port with `kubectl port-forward service/gwe-
 The default pod annotations work with annotation-based discovery. For Prometheus Operator, install its CRDs first and enable the ServiceMonitor. The chart then omits the three Prometheus scrape annotations to prevent duplicate collection. Set the release label to match your Prometheus selector. The monitor adds a `node` label and uses `gpu-workload-exporter` as the job label.
 
 ```sh
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2 \
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.3 \
   --namespace monitoring --create-namespace \
   --set serviceMonitor.enabled=true \
   --set-string serviceMonitor.labels.release=kube-prometheus-stack \
@@ -37,7 +37,7 @@ Substitute your actual Prometheus data source UID. Without a dashboard sidecar, 
 
 | Value | Default | Purpose |
 | --- | --- | --- |
-| `image.tag` | `0.0.2` | Docker Hub version for linux/amd64 and linux/arm64 |
+| `image.tag` | `0.0.3` | Docker Hub version for linux/amd64 and linux/arm64 |
 | `runtimeClassName` | empty | Optional GPU runtime class |
 | `nodeSelector` | Linux, NVIDIA GPU present | Select the GPU nodes to monitor |
 | `intervalSeconds` | 5 | NVML polling interval |
@@ -52,6 +52,6 @@ Substitute your actual Prometheus data source UID. Without a dashboard sidecar, 
 
 The dashboard sidecar must watch the release namespace. Configure Prometheus to scrape every pod endpoint individually. The optional temperature chart needs DCGM Exporter with matching physical UUIDs.
 
-The account is the effective Linux UID. Kubernetes pod ownership and containerd image metadata are outside this chart's scope. For Docker Engine image lookup, see the [standalone Docker guide](https://github.com/wklee610/gpu-workload-exporter#deploy-on-an-nvidia-host).
+The dashboard compares the effective Linux account (`username`) with the reported `initiator`. A host login UID may be unavailable on services and pods. Unknown initiators remain empty. The default chart has no Docker socket and performs no Docker label lookup. Kubernetes pod ownership and containerd image metadata are outside this chart's scope. For Docker Engine image lookup, see the [standalone Docker guide](https://github.com/wklee610/gpu-workload-exporter#deploy-on-an-nvidia-host).
 
 Licensed under Apache-2.0.

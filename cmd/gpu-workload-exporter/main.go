@@ -16,10 +16,11 @@ import (
 	"time"
 
 	"github.com/wklee610/gpu-workload-exporter/internal/gpu"
+	"github.com/wklee610/gpu-workload-exporter/internal/metadata"
 	"github.com/wklee610/gpu-workload-exporter/internal/workload"
 )
 
-const version = "0.0.2"
+const version = "0.0.3"
 
 type config struct {
 	listen  string
@@ -41,6 +42,7 @@ func run(args []string, out, errOut io.Writer) int {
 	f.StringVar(&c.sampler.ProcRoot, "proc", "/proc", "Host procfs path")
 	f.StringVar(&c.sampler.PasswdFile, "passwd", "/etc/passwd", "Host passwd file")
 	f.StringVar(&c.sampler.DockerSocket, "docker-socket", "", "Unix socket for optional Docker image lookup")
+	f.StringVar(&c.sampler.DockerOwnerLabel, "docker-owner-label", metadata.DefaultDockerOwnerLabel, "Docker label reporting the initiator (empty disables lookup)")
 	f.BoolVar(&c.sampler.IncludeCommand, "include-command", false, "Expose full unredacted argv in output")
 	f.BoolVar(&c.once, "once", false, "Print one JSON snapshot and exit")
 	f.BoolVar(&c.sampler.Demo, "demo", false, "Use synthetic data without host or GPU access")

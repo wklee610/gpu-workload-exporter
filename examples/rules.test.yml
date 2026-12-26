@@ -5,9 +5,9 @@ evaluation_interval: 15s
 tests:
   - interval: 15s
     input_series:
-      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="101",uid="123",username="alice",image="example:v1",context="compute+graphics",process="render"}'
+      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="101",initiator="bob",initiator_source="docker_label",uid="123",username="alice",image="example:v1",context="compute+graphics",process="render"}'
         values: '1x45'
-      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="102",uid="123",username="alice",image="example:v1",context="compute",process="train"}'
+      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="102",initiator_source="unknown",uid="123",username="alice",image="example:v1",context="compute",process="train"}'
         values: '1x45'
       - series: 'gpu_workload_memory_bytes{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="101"}'
         values: '128x45'
@@ -19,6 +19,11 @@ tests:
         exp_samples:
           - labels: 'gpu_workload:memory_bytes:sum{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",uid="123",username="alice",image="example:v1"}'
             value: 384
+      - expr: gpu_workload:initiator_memory_bytes:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: 'gpu_workload:initiator_memory_bytes:sum{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",initiator="bob",initiator_source="docker_label"}'
+            value: 128
     alert_rule_test:
       - eval_time: 9m
         alertname: GPUWorkloadGraphicsReview

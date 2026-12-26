@@ -34,6 +34,11 @@ func TestCLI(t *testing.T) {
 		if len(s.Workloads) != 2 || (s.Workloads[0].Identity.Command == "python train.py") != include || s.Workloads[1].Container.Image != "example/inference:v1" {
 			t.Fatal(s)
 		}
+		host, docker := s.Workloads[0].Identity, s.Workloads[1].Identity
+		if host.LoginUID != "1000" || host.Initiator != "alice" || host.InitiatorSource != "loginuid" ||
+			docker.Username != "root" || docker.Initiator != "bob" || docker.InitiatorSource != "docker_label" {
+			t.Fatalf("bad demo attribution: %+v %+v", host, docker)
+		}
 	}
 	out := new(bytes.Buffer)
 	if run([]string{"--once", "--proc", t.TempDir()}, out, io.Discard) != 1 || !json.Valid(out.Bytes()) {

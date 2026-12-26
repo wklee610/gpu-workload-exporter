@@ -38,7 +38,7 @@ func New(version string, demo, includeCommand bool, initial *workload.Snapshot) 
 		source = "demo"
 	}
 	keys := []string{"gpu", "uuid", "pid"}
-	fields := append(keys, "context", "uid", "username", "process", "container_id", "container_name", "image", "image_id")
+	fields := append(keys, "context", "uid", "username", "loginuid", "initiator", "initiator_source", "process", "container_id", "container_name", "image", "image_id")
 	if includeCommand {
 		fields = append(fields, "command")
 	}
@@ -48,7 +48,7 @@ func New(version string, demo, includeCommand bool, initial *workload.Snapshot) 
 		last:    desc("last_poll_timestamp_seconds", "Unix time when the latest completed poll started."),
 		health:  desc("collector_success", "Whether collection completed without errors.", "collector"),
 		count:   desc("processes", "Unique GPU processes per device.", "gpu", "uuid"),
-		info:    desc("process_info", "Linux and container identity of the GPU process.", fields...),
+		info:    desc("process_info", "Execution account, initiator attribution and container identity of the GPU process.", fields...),
 		memory:  desc("memory_bytes", "GPU memory attributed to the process, in bytes.", keys...),
 		sm:      desc("sm_utilization_ratio", "Latest measured SM utilization from zero to one.", keys...),
 		running: desc("running_seconds", "Linux process age, in seconds.", keys...),
@@ -86,7 +86,7 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 			ctr = *w.Container
 		}
 		labels := []string{strconv.Itoa(w.GPU), w.UUID, strconv.Itoa(int(p.PID))}
-		details := append(labels, p.Context, id.UID, id.Username, id.Process, id.ContainerID, ctr.Name, ctr.Image, ctr.ImageID)
+		details := append(labels, p.Context, id.UID, id.Username, id.LoginUID, id.Initiator, id.InitiatorSource, id.Process, id.ContainerID, ctr.Name, ctr.Image, ctr.ImageID)
 		if c.command {
 			details = append(details, id.Command)
 		}

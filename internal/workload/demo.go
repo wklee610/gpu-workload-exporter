@@ -10,8 +10,8 @@ import (
 // Demo returns synthetic data without accessing the host.
 func Demo(stamp float64, include bool) *Snapshot {
 	const uuid = "GPU-demo"
-	host := metadata.Identity{UID: "1000", Username: "alice", Process: "python"}
-	user := metadata.Identity{UID: "0", Username: "root", Process: "python", ContainerID: strings.Repeat("a", 64)}
+	host := metadata.Identity{UID: "1000", Username: "alice", LoginUID: "1000", Initiator: "alice", InitiatorSource: "loginuid", Process: "python"}
+	user := metadata.Identity{UID: "0", Username: "root", Initiator: "bob", InitiatorSource: "docker_label", Process: "python", ContainerID: strings.Repeat("a", 64)}
 	if include {
 		host.Command = "python train.py"
 		user.Command = "python serve.py --port 8000"

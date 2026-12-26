@@ -1,6 +1,6 @@
 image:
   repository: docker.io/wklee610/gpu-workload-exporter
-  tag: "0.0.2"
+  tag: "0.0.3"
   pullPolicy: IfNotPresent
 
 # Set to nvidia if this is the configured RuntimeClass on the GPU nodes.

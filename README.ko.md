@@ -23,11 +23,23 @@ Linux GPU 서버마다 익스포터를 하나씩 실행합니다. 기본 5초마
 | Linux procfs와 passwd | 호스트 PID, 유효 UID, 사용자명, 프로세스명, 실행 시간, 선택적으로 전체 실행 명령어 |
 | Docker | cgroup에서 확인한 컨테이너 ID와 Docker API 연동 시 제공되는 컨테이너 이름, 이미지 이름 및 이미지 ID |
 
+### 실행 계정과 요청자
+
+`username`은 프로세스의 Linux 유효 계정이고, `initiator`는 로그인 계정 또는 Docker 라벨로 표시한 요청자입니다. 예를 들어 alice가 `sudo`로 학습을 시작하면 `username="root"`와 `initiator="alice"`가 함께 표시될 수 있습니다.
+
+| 출처 | 요청자 확인 방법 |
+| --- | --- |
+| **loginuid** | 호스트 작업은 `/proc/<pid>/loginuid`를 호스트 passwd 파일에서 조회합니다. 이름을 찾지 못하면 숫자 UID를 표시합니다. UID 0도 유효합니다. |
+| **docker_label** | Docker 컨테이너로 식별되면 [Docker 정보 조회](#docker-컨테이너-이름과-이미지-조회)를 켠 환경에서 지정한 라벨(기본 `gpu.owner`)을 읽습니다. 사용자가 직접 입력할 수 있는 값입니다. |
+| **unknown** | 로그인 UID가 없거나 미설정(4294967295)인 경우, 또는 컨테이너에 유효한 요청자 라벨이 없는 경우 `initiator`를 비워 둡니다. Docker 데몬의 로그인 UID를 요청자로 사용하지 않습니다. |
+
 ## Grafana 대시보드
 
 [![가상 서버 네 대의 GPU 사용 현황을 사용자와 프로세스별로 보여 주는 Grafana 대시보드](grafana/preview.png)](grafana/)
 
 Grafana의 **Dashboards → New → Import**에서 **26296**을 입력하거나 [대시보드 JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 업로드한 뒤 Prometheus를 선택하세요. 미리보기는 서버 네 대의 모의 데이터로 만들었습니다. 온도 패널에는 DCGM Exporter가 필요합니다.
+
+**Running workloads** 표에는 실행 계정(**Username**), 요청자(**Initiator**), 식별 출처(**Source**)와 **Login UID**가 별도로 표시됩니다. **VRAM by username**과 **VRAM by initiator**에서 각각의 메모리 사용량을 비교할 수 있습니다. 요청자별 그래프에는 요청자를 확인한 작업만 포함됩니다. 기존 대시보드는 다시 가져오고, 중앙에 집계값만 전송한다면 [집계 규칙](examples/rules.yml)도 갱신하세요.
 
 여러 서버의 `instance` 값이 같다면 **Dashboard settings → Variables**에서 `host_label`에 서버를 구분하는 라벨 이름을 입력하세요. 예를 들어 서버별로 `hostname`을 사용한다면 `host_label` 값도 `hostname`으로 지정합니다. 패널별 요구 사항은 [대시보드 문서](grafana/)에서 확인할 수 있습니다.
 
@@ -46,7 +58,7 @@ GPU별 지표에는 `gpu`(호스트 내 장치 번호)와 `uuid`(NVML UUID)가 �
 | `gpu_workload_sm_utilization_ratio` | 수집 구간에서 관측한 가장 최근의 프로세스별 SM 사용률(0에서 1 사이) |
 | `gpu_workload_running_seconds` | Linux 프로세스 시작 후 경과 시간(초). 실제 GPU 사용 시간보다 길 수 있음 |
 
-모든 지표는 게이지입니다. `gpu_workload_process_info`에만 `context`, `uid`, `username`, `process`, `container_id`, `container_name`, `image`, `image_id`와 선택 항목인 `command`가 붙습니다. 알 수 없는 정보는 빈 값으로 표시하고, passwd 파일에서 사용자명을 찾지 못하면 숫자 UID를 표시합니다. 조회할 Docker ID가 없으면 Docker 수집은 성공으로 처리합니다.
+모든 지표는 게이지입니다. `gpu_workload_process_info`에만 `context`, `uid`, `username`, `loginuid`, `initiator`, `initiator_source`, `process`, `container_id`, `container_name`, `image`, `image_id`와 선택 항목인 `command`가 붙습니다. 알 수 없는 정보는 빈 값으로 표시하고, passwd 파일에서 사용자명을 찾지 못하면 숫자 UID를 표시합니다. 조회할 Docker ID가 없으면 Docker 수집은 성공으로 처리합니다.
 
 ## Prometheus와 알림
 
@@ -61,7 +73,7 @@ GPU별 지표에는 `gpu`(호스트 내 장치 번호)와 `uuid`(NVML UUID)가 �
 
 ```promql
 gpu_workload_memory_bytes / 1024^3
-  * on (job, instance, gpu, uuid, pid) group_left (username, process, container_name, image)
+  * on (job, instance, gpu, uuid, pid) group_left (username, initiator, initiator_source, process, container_name, image)
     gpu_workload_process_info
 ```
 
@@ -78,16 +90,16 @@ GPU 모델에 맞게 기준을 조정하고 대기 상태가 정상인 상시 �
 
 ## 배포
 
-[Docker 이미지](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags)와 [릴리스 바이너리](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2)는 Linux AMD64와 ARM64를 지원합니다. 환경에 따라 [Docker Compose](#nvidia-서버에서-docker-compose로-실행), [Linux 바이너리](#linux에서-바이너리로-실행), [Helm](#helm으로-배포) 중 하나를 선택하세요.
+[Docker 이미지](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags)와 [릴리스 바이너리](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.3)는 Linux AMD64와 ARM64를 지원합니다. 환경에 따라 [Docker Compose](#nvidia-서버에서-docker-compose로-실행), [Linux 바이너리](#linux에서-바이너리로-실행), [Helm](#helm으로-배포) 중 하나를 선택하세요.
 
 ### GPU 없이 체험하기
 
 첫 번째 `docker run`은 가상 프로세스 두 개의 정보를 JSON으로 출력합니다. 마지막 줄을 실행하면 [예시 지표](http://127.0.0.1:9837/metrics)를 확인할 수 있습니다. 데모 모드는 호스트 정보와 GPU 드라이버에 접근하지 않습니다.
 
 ```sh
-docker pull wklee610/gpu-workload-exporter:0.0.2
-docker run --rm wklee610/gpu-workload-exporter:0.0.2 --demo --once
-docker run --rm -p 127.0.0.1:9837:9837 wklee610/gpu-workload-exporter:0.0.2 --demo --listen 0.0.0.0
+docker pull wklee610/gpu-workload-exporter:0.0.3
+docker run --rm wklee610/gpu-workload-exporter:0.0.3 --demo --once
+docker run --rm -p 127.0.0.1:9837:9837 wklee610/gpu-workload-exporter:0.0.3 --demo --listen 0.0.0.0
 ```
 
 ### NVIDIA 서버에서 Docker Compose로 실행
@@ -112,6 +124,14 @@ export DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
 docker compose -f compose.yaml -f compose.docker.yaml up -d --build
 ```
 
+요청자 라벨은 **GPU 작업용 컨테이너**를 생성할 때 지정합니다. 아래 예시에서는 `IMAGE` 환경 변수에 사용할 GPU 이미지 이름을 지정했다고 가정합니다.
+
+```sh
+docker run --gpus all --label "gpu.owner=$(id -un)" "$IMAGE"
+```
+
+다른 키를 쓰려면 익스포터에 `--docker-owner-label=team.owner`를 지정하거나 Compose 추가 설정에서 `GPU_OWNER_LABEL=team.owner`를 사용하세요. 빈 값으로 설정하면 요청자 라벨을 조회하지 않습니다. 지정한 라벨 값만 노출됩니다. 공백 없는 128자 이내의 계정명을 사용하세요. 기존 컨테이너의 라벨을 변경하려면 다시 생성해야 합니다. 이후 `docker exec`를 실행한 사람이 누구인지는 이 라벨로 확인할 수 없습니다.
+
 #### 전체 실행 명령어를 로컬에서 확인
 
 위 설정을 적용한 뒤 다음 명령으로 JSON 스냅샷을 한 번만 출력할 수 있습니다. 기본 구성에서는 `--docker-socket` 옵션을 생략하세요. 실행 중인 익스포터의 설정은 유지됩니다.
@@ -126,11 +146,11 @@ docker compose exec -T gpu-workload-exporter gpu-workload-exporter \
 
 ### Linux에서 바이너리로 실행
 
-[릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2)에서 시스템에 맞는 압축 파일과 `SHA256SUMS`를 내려받아 같은 디렉터리에서 실행하세요. ARM64 서버에서는 `amd64`를 `arm64`로 바꾸세요.
+[릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.3)에서 시스템에 맞는 압축 파일과 `SHA256SUMS`를 내려받아 같은 디렉터리에서 실행하세요. ARM64 서버에서는 `amd64`를 `arm64`로 바꾸세요.
 
 ```sh
 sha256sum --ignore-missing -c SHA256SUMS
-tar -xzf gpu-workload-exporter_0.0.2_linux_amd64.tar.gz
+tar -xzf gpu-workload-exporter_0.0.3_linux_amd64.tar.gz
 ./gpu-workload-exporter --once
 ./gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
 ```
@@ -144,7 +164,7 @@ tar -xzf gpu-workload-exporter_0.0.2_linux_amd64.tar.gz
 ```sh
 helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
 helm repo update gwe
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2 \
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.3 \
   --namespace monitoring --create-namespace
 kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 ```
@@ -153,7 +173,7 @@ kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 
 ## 한계
 
-- **사용자**는 호스트에서 관측한 Linux 유효 UID를 기준으로 표시합니다. 컨테이너가 root로 실행될 수 있으므로 실제 요청자는 컨테이너 ID와 인증된 실행 기록을 함께 확인하세요.
+- **사용자**는 호스트에서 관측한 Linux 유효 UID를 기준으로 표시합니다. 로그인 UID는 호스트 로그인 설정에 따라 달라집니다. Docker 라벨은 사용자가 직접 지정하거나 이미지에서 상속될 수 있으므로 조치 전에는 인증된 실행 기록과 대조하세요.
 - **명령어**는 현재 `/proc/<pid>/cmdline`의 인자를 셸 인용 형식으로 재구성합니다. 프로세스가 인자를 변경할 수 있으며 노트북 셀 내용과 셸 기록은 포함되지 않습니다.
 - **수집 주기**보다 짧은 작업은 놓칠 수 있습니다. procfs 접근 제한, PID 재사용, 컨테이너 삭제로 일부 정보가 누락될 수 있습니다. 별도의 실행 이력은 저장하지 않습니다.
 - **SM 사용률이나 메모리 값**을 읽지 못하면 해당 지표를 생략합니다. 값이 없다는 이유만으로 유휴 상태라고 판단할 수 없습니다. MIG와 MPS 지원은 드라이버에 따라 다르며 개별 MIG 인스턴스나 MPS 클라이언트 대신 물리 GPU UUID 단위로 표시합니다.
@@ -173,8 +193,8 @@ kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
 
 ```sh
 CGO_ENABLED=1 go build -o gpu-workload-exporter ./cmd/gpu-workload-exporter
-docker build -t gpu-workload-exporter:0.0.2 .
-docker run --rm gpu-workload-exporter:0.0.2 --demo --once --include-command
+docker build -t gpu-workload-exporter:0.0.3 .
+docker run --rm gpu-workload-exporter:0.0.3 --demo --once --include-command
 ```
 
 테스트에는 NVML 모의 데이터, 임시 procfs 파일과 로컬 Unix 소켓을 사용합니다. Prometheus 예시는 `promtool`로 검증합니다.
