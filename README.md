@@ -2,9 +2,9 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/wklee610/gpu-workload-exporter?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases/latest)
-[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases)
-[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
-[![GPU metrics dashboard](https://img.shields.io/badge/Grafana-GPU%20metrics%20dashboard-F46800?logo=grafana&logoColor=white&style=flat-square)](grafana/)
+[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square&logo=github)](https://github.com/wklee610/gpu-workload-exporter/releases)
+[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
+[![GPU metrics dashboard imports](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgrafana.com%2Fapi%2Fdashboards%2F26296&query=%24.downloads&label=gpu%20metrics%20dashboard&suffix=%20imports&color=F46800&logo=grafana&logoColor=white&style=flat-square&cacheSeconds=300)](grafana/)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/gpu-workload-exporter&style=flat-square)](https://artifacthub.io/packages/helm/gpu-workload-exporter/gpu-workload-exporter)
 
 [한국어 설치 가이드](README.ko.md) · [Metrics](#metrics) · [Prometheus examples](examples/) · [Changelog](CHANGELOG.md)
@@ -22,7 +22,7 @@ Find the Linux user, process and Docker image behind each NVIDIA GPU workload. R
 
 [![NVIDIA GPU Workloads in Grafana with simulated data](grafana/preview.png)](grafana/)
 
-[Import the dashboard](grafana/) to compare GPU memory by user, inspect active processes and Docker images, and correlate workload activity with DCGM temperature. The screenshot shows simulated data from four hosts.
+In Grafana, open **Dashboards → New → Import**, enter **26296**, then select Prometheus. You can also [import the JSON](grafana/). Compare GPU memory by user, inspect active processes and Docker images, and correlate workload activity with DCGM temperature. The screenshot shows simulated data from four hosts.
 
 ## Pull the image
 

@@ -2,9 +2,9 @@
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/wklee610/gpu-workload-exporter?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases/latest)
-[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases)
-[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
-[![GPU metrics dashboard](https://img.shields.io/badge/Grafana-GPU%20metrics%20dashboard-F46800?logo=grafana&logoColor=white&style=flat-square)](grafana/)
+[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square&logo=github)](https://github.com/wklee610/gpu-workload-exporter/releases)
+[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square&logo=docker&logoColor=white)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
+[![GPU metrics dashboard imports](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fgrafana.com%2Fapi%2Fdashboards%2F26296&query=%24.downloads&label=gpu%20metrics%20dashboard&suffix=%20imports&color=F46800&logo=grafana&logoColor=white&style=flat-square&cacheSeconds=300)](grafana/)
 [![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/gpu-workload-exporter&style=flat-square)](https://artifacthub.io/packages/helm/gpu-workload-exporter/gpu-workload-exporter)
 
 [English and metric reference](README.md)
@@ -15,7 +15,9 @@ Linux 서버에서 NVIDIA GPU를 사용하는 프로세스와 계정, Docker 이
 
 [![가상 호스트 네 대의 GPU 워크로드를 표시한 Grafana 화면](grafana/preview.png)](grafana/)
 
-[대시보드 JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 내려받아 Grafana의 **Dashboards → New → Import**에서 불러오세요. Prometheus 데이터 소스를 선택하면 사용자별 VRAM과 프로세스, 이미지가 표시됩니다. 온도 패널에는 DCGM Exporter가 필요합니다. 미리보기에는 모의 데이터를 사용했습니다.
+Grafana의 **Dashboards → New → Import**에서 ID **26296**을 입력하고 Prometheus를 선택하세요. [JSON 파일](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 직접 불러와도 됩니다. 온도 패널에는 DCGM Exporter가 필요합니다. 미리보기에는 모의 데이터를 사용했습니다.
+
+중앙 Prometheus에서 여러 서버의 `instance` 값이 같다면 `remote_write`에 서버별 고유 라벨을 포함하세요. Grafana의 **Dashboard settings → Variables**에서 `host_label` 값을 서버를 구분하는 라벨 이름으로 바꾸면 호스트별로 필터링할 수 있습니다. 예를 들어 서버 라벨이 `hostname`이면 `host_label`에 `hostname`을 입력하세요.
 
 ## Docker Hub에서 바로 실행하기
 
