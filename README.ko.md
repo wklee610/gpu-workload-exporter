@@ -5,7 +5,7 @@
 [![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases)
 [![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
 [![GPU metrics dashboard](https://img.shields.io/badge/Grafana-GPU%20metrics%20dashboard-F46800?logo=grafana&logoColor=white&style=flat-square)](grafana/)
-[![Helm chart](https://img.shields.io/badge/Helm-chart-0f1689?logo=helm&style=flat-square)](charts/gpu-workload-exporter/)
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/gpu-workload-exporter&style=flat-square)](https://artifacthub.io/packages/helm/gpu-workload-exporter/gpu-workload-exporter)
 
 [English and metric reference](README.md)
 
