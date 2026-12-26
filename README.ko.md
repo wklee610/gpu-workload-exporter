@@ -37,7 +37,7 @@ Linux GPU 서버마다 익스포터를 하나씩 실행합니다. 기본 5초마
 
 [![가상 서버 네 대의 GPU 사용 현황을 사용자와 프로세스별로 보여 주는 Grafana 대시보드](grafana/preview.png)](grafana/)
 
-Grafana의 **Dashboards → New → Import**에서 **26296**을 입력하거나 [대시보드 JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 업로드한 뒤 Prometheus를 선택하세요. 미리보기는 서버 네 대의 모의 데이터로 만들었습니다. 온도 패널에는 DCGM Exporter가 필요합니다.
+Grafana의 **Dashboards → New → Import**에서 [대시보드 JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 업로드한 뒤 Prometheus를 선택하세요. 요청자 패널을 사용하려면 이 파일이나 Helm 차트를 이용하세요. Grafana.com ID **26296**의 리비전 1에는 이전 화면이 들어 있습니다. 미리보기는 서버 네 대의 모의 데이터로 만들었습니다. 온도 패널에는 DCGM Exporter가 필요합니다.
 
 **Running workloads** 표에는 실행 계정(**Username**), 요청자(**Initiator**), 식별 출처(**Source**)와 **Login UID**가 별도로 표시됩니다. **VRAM by username**과 **VRAM by initiator**에서 각각의 메모리 사용량을 비교할 수 있습니다. 요청자별 그래프에는 요청자를 확인한 작업만 포함됩니다. 기존 대시보드는 다시 가져오고, 중앙에 집계값만 전송한다면 [집계 규칙](examples/rules.yml)도 갱신하세요.
 

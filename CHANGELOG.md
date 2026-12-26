@@ -5,7 +5,7 @@
 - Preserve `username` as the effective Linux account and add `loginuid`, `initiator` and `initiator_source` to JSON identity and the `gpu_workload_process_info` gauge.
 - Resolve host initiators from the audit login UID. Missing and unset login UIDs are optional.
 - Read only the selected owner label (default `gpu.owner`) for recognized Docker containers with Docker metadata enabled. This is a self-reported hint. Leave missing attribution empty.
-- Show usernames and initiators side by side on Grafana dashboard 26296. Add a per-initiator VRAM recording rule for central Prometheus and bundle the dashboard in Helm chart 0.0.3.
+- Show usernames and initiators side by side in the Grafana dashboard JSON. Add a per-initiator VRAM recording rule for central Prometheus and bundle the dashboard in Helm chart 0.0.3.
 
 ## 0.0.2
 

@@ -37,7 +37,7 @@ Run one exporter on each Linux GPU host. Every five seconds by default, it joins
 
 [![Grafana dashboard showing GPU usage by user, process and host with simulated data](grafana/preview.png)](grafana/)
 
-In Grafana, open **Dashboards → New → Import**, enter **26296** or upload the [dashboard JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json), then select Prometheus. The preview uses simulated data from four hosts. The temperature panel needs DCGM Exporter.
+In Grafana, open **Dashboards → New → Import**, upload the [dashboard JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json), then select Prometheus. For the initiator panels, use this file or the Helm chart. Grafana.com ID **26296** revision 1 contains the earlier layout. The preview uses simulated data from four hosts. The temperature panel needs DCGM Exporter.
 
 The **Running workloads** table separates **Username**, **Initiator**, **Source** and **Login UID**. Compare **VRAM by username** with **VRAM by initiator**. Only known initiators contribute to the latter. For an existing installation, re-import the dashboard and update the [recording rules](examples/rules.yml) if you forward only aggregates.
 
