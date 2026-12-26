@@ -1,5 +1,12 @@
 # GPU Workload Exporter
 
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/wklee610/gpu-workload-exporter?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases/latest)
+[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases)
+[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
+[![GPU metrics dashboard](https://img.shields.io/badge/Grafana-GPU%20metrics%20dashboard-F46800?logo=grafana&logoColor=white&style=flat-square)](grafana/)
+[![Helm chart](https://img.shields.io/badge/Helm-chart-0f1689?logo=helm&style=flat-square)](charts/gpu-workload-exporter/)
+
 [한국어 설치 가이드](README.ko.md) · [Metrics](#metrics) · [Prometheus examples](examples/) · [Changelog](CHANGELOG.md)
 
 Find the Linux user, process and Docker image behind each NVIDIA GPU workload. Run one exporter per Linux host alongside DCGM Exporter. It reads NVML and procfs and serves a snapshot at `/metrics` for your existing Prometheus.
@@ -11,7 +18,32 @@ Find the Linux user, process and Docker image behind each NVIDIA GPU workload. R
 | Which container? | Docker cgroup ID, optional container name, image reference and image ID |
 | How much GPU capacity does it use? | Per-process VRAM and the latest available SM utilization sample |
 
-## Try it without a GPU
+## Grafana dashboard
+
+[![NVIDIA GPU Workloads in Grafana with simulated data](grafana/preview.png)](grafana/)
+
+[Import the dashboard](grafana/) to compare GPU memory by user, inspect active processes and Docker images, and correlate workload activity with DCGM temperature. The screenshot shows simulated data from four hosts.
+
+## Pull the image
+
+The public [Docker Hub image](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags) supports Linux on AMD64 and ARM64. Use the versioned tag.
+
+```sh
+docker pull wklee610/gpu-workload-exporter:0.0.1
+docker run --rm wklee610/gpu-workload-exporter:0.0.1 --demo --once
+```
+
+## Install with Helm
+
+The [Helm chart](charts/gpu-workload-exporter/) deploys a DaemonSet on selected NVIDIA nodes. Check your GPU runtime, node labels and namespace policy before installing.
+
+```sh
+helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
+helm repo update gwe
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.1
+```
+
+## Build from source
 
 Run from the repository root. Demo mode generates two synthetic processes without reading the host or loading a driver.
 

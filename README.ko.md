@@ -1,10 +1,32 @@
 # GPU Workload Exporter 0.0.1
 
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/wklee610/gpu-workload-exporter?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases/latest)
+[![Release downloads](https://img.shields.io/github/downloads/wklee610/gpu-workload-exporter/total?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases)
+[![Docker pulls](https://img.shields.io/docker/pulls/wklee610/gpu-workload-exporter?style=flat-square)](https://hub.docker.com/r/wklee610/gpu-workload-exporter)
+[![GPU metrics dashboard](https://img.shields.io/badge/Grafana-GPU%20metrics%20dashboard-F46800?logo=grafana&logoColor=white&style=flat-square)](grafana/)
+[![Helm chart](https://img.shields.io/badge/Helm-chart-0f1689?logo=helm&style=flat-square)](charts/gpu-workload-exporter/)
+
 [English and metric reference](README.md)
 
 Linux 서버에서 NVIDIA GPU를 사용하는 프로세스와 계정, Docker 이미지를 연결하는 Prometheus exporter입니다. 기존 DCGM Exporter로 온도와 오류를 계속 수집하고 이 서비스로 작업 정보를 보완합니다.
 
-## 먼저 GPU 없이 확인하기
+## Grafana 대시보드
+
+[![가상 호스트 네 대의 GPU 워크로드를 표시한 Grafana 화면](grafana/preview.png)](grafana/)
+
+[대시보드 JSON](https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/charts/gpu-workload-exporter/dashboards/gpu-workloads.json)을 내려받아 Grafana의 **Dashboards → New → Import**에서 불러오세요. Prometheus 데이터 소스를 선택하면 사용자별 VRAM과 프로세스, 이미지가 표시됩니다. 온도 패널에는 DCGM Exporter가 필요합니다. 미리보기에는 모의 데이터를 사용했습니다.
+
+## Docker Hub에서 바로 실행하기
+
+```bash
+docker pull wklee610/gpu-workload-exporter:0.0.1
+docker run --rm wklee610/gpu-workload-exporter:0.0.1 --demo --once
+```
+
+Linux AMD64와 ARM64를 지원합니다. Kubernetes 환경에서는 [Helm 차트](charts/gpu-workload-exporter/)를 사용할 수 있습니다.
+
+## 소스에서 직접 빌드하기
 
 ```bash
 docker build -t gpu-workload-exporter:0.0.1 .

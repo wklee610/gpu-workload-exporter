@@ -1,0 +1,78 @@
+{{- if lt (int .Values.intervalSeconds) 1 }}{{ fail "intervalSeconds must be at least 1" }}{{ end -}}
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: {{ include "gwe.fullname" . }}
+  labels:
+    {{- include "gwe.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "gwe.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "gwe.labels" . | nindent 8 }}
+      {{- with .Values.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      hostPID: true
+      automountServiceAccountToken: false
+      {{- with .Values.runtimeClassName }}
+      runtimeClassName: {{ . | quote }}
+      {{- end }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: {{ printf "%s:%s" .Values.image.repository .Values.image.tag | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args:
+            - --listen
+            - "0.0.0.0"
+            - --passwd
+            - /host/etc/passwd
+            - --interval
+            - {{ .Values.intervalSeconds | quote }}
+            {{- if .Values.includeCommand }}
+            - --include-command
+            {{- end }}
+          env:
+            - name: NVIDIA_VISIBLE_DEVICES
+              value: all
+            - name: NVIDIA_DRIVER_CAPABILITIES
+              value: utility
+          ports:
+            - name: metrics
+              containerPort: 9837
+          readinessProbe:
+            tcpSocket:
+              port: metrics
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: passwd
+              mountPath: /host/etc/passwd
+              readOnly: true
+      volumes:
+        - name: passwd
+          hostPath:
+            path: /etc/passwd
+            type: File

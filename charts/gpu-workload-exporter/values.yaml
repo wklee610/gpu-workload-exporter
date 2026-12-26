@@ -1,0 +1,35 @@
+image:
+  repository: docker.io/wklee610/gpu-workload-exporter
+  tag: "0.0.1"
+  pullPolicy: IfNotPresent
+
+# Set to nvidia if this is the configured RuntimeClass on the GPU nodes.
+runtimeClassName: ""
+nodeSelector:
+  kubernetes.io/os: linux
+  nvidia.com/gpu.present: "true"
+tolerations:
+  - key: nvidia.com/gpu
+    operator: Exists
+    effect: NoSchedule
+
+intervalSeconds: 5
+# Hosts with this enabled expose raw arguments, potentially including secrets.
+includeCommand: false
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "9837"
+  prometheus.io/path: /metrics
+resources:
+  requests:
+    cpu: 25m
+    memory: 64Mi
+  limits:
+    memory: 256Mi
+
+# For Grafana's dashboard sidecar. Set datasourceUid to your Prometheus UID.
+dashboard:
+  enabled: false
+  datasourceUid: ""
+  labels:
+    grafana_dashboard: "1"

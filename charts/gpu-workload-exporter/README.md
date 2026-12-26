@@ -1,0 +1,39 @@
+# GPU Workload Exporter
+
+Monitor per-process NVIDIA GPU memory, SM utilization, Linux accounts and process age with Prometheus and Grafana. This chart installs one exporter per selected node and a headless Service on port 9837.
+
+## Before installing
+
+Use Linux GPU nodes with NVIDIA drivers and an NVIDIA runtime configured to expose NVML when `NVIDIA_VISIBLE_DEVICES=all`. Set `runtimeClassName` if your cluster needs an explicit runtime class. The chart does not reserve GPU resources. Confirm that the default selector `nvidia.com/gpu.present=true` matches your nodes.
+
+The exporter uses the host PID namespace and a read-only host passwd file. It runs as UID 65534 with no service-account token, Linux capabilities or Docker socket. The namespace must permit host PID access and the hostPath mount. Only allow trusted monitoring clients to reach the metrics port.
+
+## Install
+
+```sh
+helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
+helm repo update gwe
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.1
+```
+
+To check a running pod, forward its port with `kubectl port-forward service/gwe-gpu-workload-exporter 9837:9837` and open `http://localhost:9837/metrics`. Check `gpu_workload_collector_success{collector="nvml"}` on each selected node. A responsive HTTP endpoint alone does not guarantee that NVML is visible.
+
+## Configuration
+
+| Value | Default | Purpose |
+| --- | --- | --- |
+| `image.tag` | `0.0.1` | Docker Hub version for linux/amd64 and linux/arm64 |
+| `runtimeClassName` | empty | Optional GPU runtime class |
+| `nodeSelector` | Linux, NVIDIA GPU present | Select the GPU nodes to monitor |
+| `intervalSeconds` | 5 | NVML polling interval |
+| `includeCommand` | false | Expose unredacted arguments that can contain secrets |
+| `podAnnotations` | Prometheus discovery | Adapt to your scrape configuration |
+| `dashboard.enabled` | false | Install a ConfigMap for the Grafana dashboard sidecar |
+| `dashboard.datasourceUid` | empty | Required when enabling the dashboard |
+| `dashboard.labels` | `grafana_dashboard: "1"` | Select ConfigMaps watched by the sidecar |
+
+The dashboard sidecar must watch the release namespace. Configure Prometheus to scrape every pod endpoint individually. The optional temperature chart needs DCGM Exporter with matching physical UUIDs.
+
+The account is the effective Linux UID. Kubernetes pod ownership and containerd image metadata are outside this chart's scope. For Docker Engine image lookup, see the [standalone Docker guide](https://github.com/wklee610/gpu-workload-exporter#deploy-on-an-nvidia-host).
+
+Licensed under Apache-2.0.

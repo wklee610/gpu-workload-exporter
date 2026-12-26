@@ -1,0 +1,16 @@
+{{- if .Values.dashboard.enabled }}
+{{- $uid := required "Set dashboard.datasourceUid to the Prometheus UID" .Values.dashboard.datasourceUid }}
+{{- if not (regexMatch "^[a-zA-Z0-9_-]+$" $uid) }}{{ fail "Invalid Prometheus UID" }}{{ end }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "gwe.fullname" . }}-dashboard
+  labels:
+    {{- include "gwe.labels" . | nindent 4 }}
+    {{- with .Values.dashboard.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+data:
+  gpu-workloads.json: |-
+    {{- .Files.Get "dashboards/gpu-workloads.json" | replace "${DS_PROMETHEUS}" $uid | nindent 4 }}
+{{- end }}
