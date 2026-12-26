@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.2
+
+- Replace the Python runtime with a Go exporter using NVIDIA's NVML bindings and the Prometheus Go client.
+- Provide Linux AMD64 and ARM64 archives, a non-root distroless image and Helm chart 0.0.2.
+- Preserve the eight metric families, labels, CLI flags, JSON structure and opt-in command and Docker metadata.
+- Add optional Prometheus Operator discovery with a ServiceMonitor and Helm values validation.
+- Import Grafana dashboard 26296 with Prometheus. The temperature panel uses DCGM Exporter.
+- Migrate pip installations to the binary or container. Live collection requires Linux, glibc and the NVIDIA driver.
+
 ## 0.0.1
 
 - Collect NVIDIA compute and graphics processes with per-PID GPU memory and available SM samples.

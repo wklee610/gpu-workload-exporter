@@ -13,7 +13,11 @@ spec:
     metadata:
       labels:
         {{- include "gwe.labels" . | nindent 8 }}
-      {{- with .Values.podAnnotations }}
+      {{- $annotations := .Values.podAnnotations }}
+      {{- if .Values.serviceMonitor.enabled }}
+      {{- $annotations = omit $annotations "prometheus.io/scrape" "prometheus.io/port" "prometheus.io/path" }}
+      {{- end }}
+      {{- with $annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

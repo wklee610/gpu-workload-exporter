@@ -1,6 +1,6 @@
 services:
   gpu-workload-exporter:
-    image: gpu-workload-exporter:0.0.1
+    image: gpu-workload-exporter:0.0.2
     build: .
     restart: unless-stopped
     pid: host

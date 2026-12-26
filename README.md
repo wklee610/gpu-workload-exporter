@@ -9,9 +9,9 @@
 
 [한국어 설치 가이드](README.ko.md) · [Metrics](#metrics) · [Prometheus examples](examples/) · [Changelog](CHANGELOG.md)
 
-Find the Linux user, process and Docker image behind each NVIDIA GPU workload. Run one exporter per Linux host alongside DCGM Exporter. It reads NVML and procfs and serves a snapshot at `/metrics` for your existing Prometheus.
+Find the Linux user, process and Docker image behind each NVIDIA GPU workload with this Go exporter for Prometheus. Run one exporter per Linux host alongside DCGM Exporter. It reads NVML and procfs and serves a snapshot at `/metrics` for your existing Prometheus.
 
-| Question | Data in 0.0.1 |
+| Question | Data in 0.0.2 |
 | --- | --- |
 | Who is running this process? | Effective Linux UID, username and host PID |
 | What is running? | Process name, optional command line, compute or graphics context |
@@ -24,23 +24,27 @@ Find the Linux user, process and Docker image behind each NVIDIA GPU workload. R
 
 In Grafana, open **Dashboards → New → Import**, enter **26296**, then select Prometheus. You can also [import the JSON](grafana/). Compare GPU memory by user, inspect active processes and Docker images, and correlate workload activity with DCGM temperature. The screenshot shows simulated data from four hosts.
 
+## Upgrading from 0.0.1
+
+Version 0.0.2 replaces the Python application with Go. Update the container tag or install the Linux binary. Keep your Prometheus scrape configuration, recording rules and Grafana dashboard. The CLI options and JSON fields are unchanged. There is no Python wheel for 0.0.2. To roll back, use the [0.0.1 release](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.1) or the `0.0.1` image tag.
+
 ## Pull the image
 
 The public [Docker Hub image](https://hub.docker.com/r/wklee610/gpu-workload-exporter/tags) supports Linux on AMD64 and ARM64. Use the versioned tag.
 
 ```sh
-docker pull wklee610/gpu-workload-exporter:0.0.1
-docker run --rm wklee610/gpu-workload-exporter:0.0.1 --demo --once
+docker pull wklee610/gpu-workload-exporter:0.0.2
+docker run --rm wklee610/gpu-workload-exporter:0.0.2 --demo --once
 ```
 
 ## Install with Helm
 
-The [Helm chart](charts/gpu-workload-exporter/) deploys a DaemonSet on selected NVIDIA nodes. Check your GPU runtime, node labels and namespace policy before installing.
+The [Helm chart](charts/gpu-workload-exporter/) deploys a DaemonSet on selected NVIDIA nodes. Check your GPU runtime, node labels and namespace policy before installing. See the [ServiceMonitor and Grafana example](charts/gpu-workload-exporter/README.md#prometheus-operator-and-grafana) for optional integration with Prometheus Operator and the Grafana sidecar.
 
 ```sh
 helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
 helm repo update gwe
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.1
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2
 ```
 
 ## Build from source
@@ -48,14 +52,14 @@ helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.1
 Run from the repository root. Demo mode generates two synthetic processes without reading the host or loading a driver.
 
 ```sh
-docker build -t gpu-workload-exporter:0.0.1 .
-docker run --rm gpu-workload-exporter:0.0.1 --demo --once --include-command
+docker build -t gpu-workload-exporter:0.0.2 .
+docker run --rm gpu-workload-exporter:0.0.2 --demo --once --include-command
 ```
 
 To try a scrape, run the following container and visit [the metrics endpoint](http://127.0.0.1:9837/metrics). Omit `--demo` for real data.
 
 ```sh
-docker run --rm -p 127.0.0.1:9837:9837 gpu-workload-exporter:0.0.1 --demo --listen 0.0.0.0
+docker run --rm -p 127.0.0.1:9837:9837 gpu-workload-exporter:0.0.2 --demo --listen 0.0.0.0
 ```
 
 ## Deploy on an NVIDIA host
@@ -96,15 +100,17 @@ This starts a separate one-shot process. The running exporter keeps its configur
 
 ### Run directly on Linux
 
+Download the archive for your architecture and `SHA256SUMS` from the [0.0.2 release](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2). The Linux binaries are built on Debian 12 with glibc. For a host with an incompatible C library, use the container or build on that host. Live collection needs the NVIDIA driver and [NVML](https://github.com/NVIDIA/go-nvml).
+
 ```sh
-python3 -m venv .venv
-. .venv/bin/activate
-python -m pip install .
-gpu-workload-exporter --once
-gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
+# Run in the download directory. Substitute arm64 on ARM hosts.
+sha256sum --ignore-missing -c SHA256SUMS
+tar -xzf gpu-workload-exporter_0.0.2_linux_amd64.tar.gz
+./gpu-workload-exporter --once
+./gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
 ```
 
-Python 3.11+ is required. The CLI defaults to the address, port and interval above. Use `--proc` and `--passwd` to override `/proc` and `/etc/passwd`. Use `--once` for JSON with exit code 1 on incomplete collection. Run `gpu-workload-exporter --help` for all options.
+To build locally, use Go 1.26 with a C compiler and run `CGO_ENABLED=1 go build -o gpu-workload-exporter .` on Linux. Other platforms support the demo only. The CLI defaults to the address, port and interval above. Use `--proc` and `--passwd` to override `/proc` and `/etc/passwd`. Use `--once` for JSON with exit code 1 on incomplete collection. Run `gpu-workload-exporter --help` for all options.
 
 ## Metrics
 
@@ -150,10 +156,10 @@ gpu_workload_memory_bytes / 1024^3
 ## Development
 
 ```sh
-python -m pip install -e '.[dev]'
-ruff check src tests
-ruff format --check src tests
-pytest -q
+go mod verify
+go vet ./...
+go test -race ./...
+go run . --demo --once
 promtool check config examples/prometheus.yml
 promtool check rules examples/alerts.yml
 promtool test rules examples/rules.test.yml

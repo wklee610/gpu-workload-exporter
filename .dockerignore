@@ -1,7 +1,5 @@
 *
-!src/
-!pyproject.toml
-!README.md
+!go.mod
+!go.sum
+!*.go
 !LICENSE
-**/__pycache__
-**/*.egg-info

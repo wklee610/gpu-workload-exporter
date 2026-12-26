@@ -1,4 +1,4 @@
-# GPU Workload Exporter 0.0.1
+# GPU Workload Exporter 0.0.2
 
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/wklee610/gpu-workload-exporter?style=flat-square)](https://github.com/wklee610/gpu-workload-exporter/releases/latest)
@@ -19,20 +19,42 @@ Grafana의 **Dashboards → New → Import**에서 ID **26296**을 입력하고 
 
 중앙 Prometheus에서 여러 서버의 `instance` 값이 같다면 `remote_write`에 서버별 고유 라벨을 포함하세요. Grafana의 **Dashboard settings → Variables**에서 `host_label` 값을 서버를 구분하는 라벨 이름으로 바꾸면 호스트별로 필터링할 수 있습니다. 예를 들어 서버 라벨이 `hostname`이면 `host_label`에 `hostname`을 입력하세요.
 
+## 0.0.1에서 업그레이드하기
+
+0.0.2부터 Go로 빌드합니다. 기존 Docker 이미지는 태그를 `0.0.2`로 바꾸면 됩니다. Prometheus 설정, 실행 옵션, JSON 필드, 메트릭, Grafana 대시보드는 그대로 사용합니다. 되돌릴 때는 이미지 태그를 `0.0.1`로 지정하세요.
+
+기존에 pip로 설치했다면 [GitHub 릴리스](https://github.com/wklee610/gpu-workload-exporter/releases/tag/v0.0.2)에서 Linux AMD64 또는 ARM64 압축 파일과 `SHA256SUMS`를 받으세요. 0.0.2는 Python 패키지를 제공하지 않습니다. 바이너리는 Debian 12의 glibc를 사용해 빌드했습니다. 호스트의 glibc가 호환되지 않으면 컨테이너를 사용하거나 Linux에서 Go 1.26과 C 컴파일러로 `CGO_ENABLED=1 go build -o gpu-workload-exporter .`를 실행하세요. GPU를 수집하려면 NVIDIA 드라이버와 NVML이 필요합니다.
+
 ## Docker Hub에서 바로 실행하기
 
 ```bash
-docker pull wklee610/gpu-workload-exporter:0.0.1
-docker run --rm wklee610/gpu-workload-exporter:0.0.1 --demo --once
+docker pull wklee610/gpu-workload-exporter:0.0.2
+docker run --rm wklee610/gpu-workload-exporter:0.0.2 --demo --once
 ```
 
 Linux AMD64와 ARM64를 지원합니다. Kubernetes 환경에서는 [Helm 차트](charts/gpu-workload-exporter/)를 사용할 수 있습니다.
 
+## Kubernetes에서 Helm으로 배포하기
+
+Linux GPU 노드에 NVIDIA 드라이버와 컨테이너 런타임이 필요합니다. 기본 선택자는 `nvidia.com/gpu.present=true`입니다. 먼저 `kubectl get nodes -L nvidia.com/gpu.present`로 확인하세요.
+
+```bash
+helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
+helm repo update gwe
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2 \
+  --namespace monitoring --create-namespace
+kubectl -n monitoring get daemonset,pods -l app.kubernetes.io/instance=gwe
+```
+
+노드별 DaemonSet과 포트 9837의 헤드리스 Service가 설치됩니다. 네임스페이스에서 `hostPID`와 읽기 전용 호스트 `/etc/passwd` 마운트를 허용해야 합니다. 기본 설정으로 Docker 소켓을 마운트하지 않으며 containerd 이미지와 Kubernetes 작업 제출자는 수집하지 않습니다.
+
+Prometheus Operator를 사용한다면 `--set serviceMonitor.enabled=true`와 환경에 맞는 선택 라벨을 추가하세요. Grafana 사이드카를 사용한다면 `--set dashboard.enabled=true --set-string dashboard.datasourceUid=실제UID`를 추가하세요. [Helm 설정 예시](charts/gpu-workload-exporter/README.md)를 참고하세요.
+
 ## 소스에서 직접 빌드하기
 
 ```bash
-docker build -t gpu-workload-exporter:0.0.1 .
-docker run --rm gpu-workload-exporter:0.0.1 --demo --once --include-command
+docker build -t gpu-workload-exporter:0.0.2 .
+docker run --rm gpu-workload-exporter:0.0.2 --demo --once --include-command
 ```
 
 데모는 가상의 작업 두 개를 JSON으로 출력합니다. 실제 서버 설정에 `--demo`를 넣으면 안 됩니다.

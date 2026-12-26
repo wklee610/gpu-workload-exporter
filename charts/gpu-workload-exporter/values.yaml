@@ -1,6 +1,6 @@
 image:
   repository: docker.io/wklee610/gpu-workload-exporter
-  tag: "0.0.1"
+  tag: "0.0.2"
   pullPolicy: IfNotPresent
 
 # Set to nvidia if this is the configured RuntimeClass on the GPU nodes.
@@ -33,3 +33,9 @@ dashboard:
   datasourceUid: ""
   labels:
     grafana_dashboard: "1"
+
+# Prometheus Operator must already be installed. Match its ServiceMonitor selector.
+serviceMonitor:
+  enabled: false
+  interval: 15s
+  labels: {}

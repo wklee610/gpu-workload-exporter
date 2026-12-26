@@ -2,8 +2,8 @@ apiVersion: v2
 name: gpu-workload-exporter
 description: Per-process NVIDIA GPU metrics for Prometheus with Linux user attribution and a Grafana dashboard.
 type: application
-version: 0.0.1
-appVersion: "0.0.1"
+version: 0.0.2
+appVersion: "0.0.2"
 home: https://github.com/wklee610/gpu-workload-exporter
 icon: https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/grafana/gpu-workload-exporter.svg
 sources:
@@ -20,7 +20,7 @@ annotations:
       url: https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/grafana/preview.png
   artifacthub.io/images: |
     - name: gpu-workload-exporter
-      image: docker.io/wklee610/gpu-workload-exporter:0.0.1
+      image: docker.io/wklee610/gpu-workload-exporter:0.0.2
       platforms:
         - linux/amd64
         - linux/arm64
@@ -30,5 +30,7 @@ annotations:
     - name: Grafana dashboard
       url: https://github.com/wklee610/gpu-workload-exporter/tree/main/grafana
   artifacthub.io/changes: |
+    - kind: changed
+      description: Use the Go exporter in a non-root distroless image with the same metric names and flags.
     - kind: added
-      description: Deploy the exporter on Linux GPU nodes and optionally provision its Grafana dashboard.
+      description: Support Prometheus Operator discovery with an optional ServiceMonitor and validate Helm values.

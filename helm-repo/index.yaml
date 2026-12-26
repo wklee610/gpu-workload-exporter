@@ -4,6 +4,52 @@ entries:
   - annotations:
       artifacthub.io/category: monitoring-logging
       artifacthub.io/changes: |
+        - kind: changed
+          description: Use the Go exporter in a non-root distroless image with the same metric names and flags.
+        - kind: added
+          description: Support Prometheus Operator discovery with an optional ServiceMonitor and validate Helm values.
+      artifacthub.io/images: |
+        - name: gpu-workload-exporter
+          image: docker.io/wklee610/gpu-workload-exporter:0.0.2
+          platforms:
+            - linux/amd64
+            - linux/arm64
+      artifacthub.io/license: Apache-2.0
+      artifacthub.io/links: |
+        - name: Docker Hub
+          url: https://hub.docker.com/r/wklee610/gpu-workload-exporter
+        - name: Grafana dashboard
+          url: https://github.com/wklee610/gpu-workload-exporter/tree/main/grafana
+      artifacthub.io/screenshots: |
+        - title: NVIDIA GPU workloads in Grafana with simulated data
+          url: https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/grafana/preview.png
+    apiVersion: v2
+    appVersion: 0.0.2
+    created: "2026-12-26T21:38:49.322727+09:00"
+    description: Per-process NVIDIA GPU metrics for Prometheus with Linux user attribution
+      and a Grafana dashboard.
+    digest: cab986920fc197b6c396f23f929c14e1ac499f33dc559184097d0db12f90a802
+    home: https://github.com/wklee610/gpu-workload-exporter
+    icon: https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/grafana/gpu-workload-exporter.svg
+    keywords:
+    - nvidia
+    - gpu
+    - prometheus
+    - grafana
+    - monitoring
+    maintainers:
+    - name: wklee610
+      url: https://github.com/wklee610
+    name: gpu-workload-exporter
+    sources:
+    - https://github.com/wklee610/gpu-workload-exporter
+    type: application
+    urls:
+    - https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo/gpu-workload-exporter-0.0.2.tgz
+    version: 0.0.2
+  - annotations:
+      artifacthub.io/category: monitoring-logging
+      artifacthub.io/changes: |
         - kind: added
           description: Deploy the exporter on Linux GPU nodes and optionally provision its Grafana dashboard.
       artifacthub.io/images: |
@@ -45,4 +91,4 @@ entries:
     urls:
     - https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo/gpu-workload-exporter-0.0.1.tgz
     version: 0.0.1
-generated: "2026-12-26T21:13:48.559366+09:00"
+generated: "2026-12-26T21:38:49.321433+09:00"

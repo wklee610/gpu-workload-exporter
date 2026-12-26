@@ -13,21 +13,39 @@ The exporter uses the host PID namespace and a read-only host passwd file. It ru
 ```sh
 helm repo add gwe https://raw.githubusercontent.com/wklee610/gpu-workload-exporter/main/helm-repo
 helm repo update gwe
-helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.1
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2
 ```
 
 To check a running pod, forward its port with `kubectl port-forward service/gwe-gpu-workload-exporter 9837:9837` and open `http://localhost:9837/metrics`. Check `gpu_workload_collector_success{collector="nvml"}` on each selected node. A responsive HTTP endpoint alone does not guarantee that NVML is visible.
+
+## Prometheus Operator and Grafana
+
+The default pod annotations work with annotation-based discovery. For Prometheus Operator, install its CRDs first and enable the ServiceMonitor. The chart then omits the three Prometheus scrape annotations to prevent duplicate collection. Set the release label to match your Prometheus selector. The monitor adds a `node` label and uses `gpu-workload-exporter` as the job label.
+
+```sh
+helm upgrade --install gwe gwe/gpu-workload-exporter --version 0.0.2 \
+  --namespace monitoring --create-namespace \
+  --set serviceMonitor.enabled=true \
+  --set-string serviceMonitor.labels.release=kube-prometheus-stack \
+  --set dashboard.enabled=true \
+  --set-string dashboard.datasourceUid=prometheus
+```
+
+Substitute your actual Prometheus data source UID. Without a dashboard sidecar, leave the dashboard option disabled and import Grafana dashboard **26296**. Use `kubectl -n monitoring get daemonset,pods,servicemonitor` to check the install. A DaemonSet with zero desired pods usually means the node labels do not match. Uninstall this example with `helm uninstall gwe -n monitoring`.
 
 ## Configuration
 
 | Value | Default | Purpose |
 | --- | --- | --- |
-| `image.tag` | `0.0.1` | Docker Hub version for linux/amd64 and linux/arm64 |
+| `image.tag` | `0.0.2` | Docker Hub version for linux/amd64 and linux/arm64 |
 | `runtimeClassName` | empty | Optional GPU runtime class |
 | `nodeSelector` | Linux, NVIDIA GPU present | Select the GPU nodes to monitor |
 | `intervalSeconds` | 5 | NVML polling interval |
 | `includeCommand` | false | Expose unredacted arguments that can contain secrets |
 | `podAnnotations` | Prometheus discovery | Adapt to your scrape configuration |
+| `serviceMonitor.enabled` | false | Create a Prometheus Operator ServiceMonitor |
+| `serviceMonitor.interval` | 15s | Prometheus scrape interval |
+| `serviceMonitor.labels` | {} | Extra labels used by the Prometheus selector |
 | `dashboard.enabled` | false | Install a ConfigMap for the Grafana dashboard sidecar |
 | `dashboard.datasourceUid` | empty | Required when enabling the dashboard |
 | `dashboard.labels` | `grafana_dashboard: "1"` | Select ConfigMaps watched by the sidecar |

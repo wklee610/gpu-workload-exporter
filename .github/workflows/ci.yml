@@ -6,17 +6,18 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        python: ["3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-go@v6
         with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install -e '.[dev]'
-      - run: ruff check src tests && ruff format --check src tests
-      - run: pytest -q
+          go-version-file: go.mod
+          check-latest: true
+      - run: go mod verify
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test -race ./...
+      - run: go build -o "$RUNNER_TEMP/gpu-workload-exporter" .
+      - run: test "$("$RUNNER_TEMP/gpu-workload-exporter" --version)" = "$(sed -n 's/^version: //p' charts/gpu-workload-exporter/Chart.yaml)"
   smoke:
     runs-on: ubuntu-latest
     steps:
@@ -33,3 +34,12 @@ jobs:
           promtool check config prometheus.yml
           promtool check rules alerts.yml
           promtool test rules rules.test.yml
+      - name: Validate the published Helm chart and dashboard
+        run: |
+          chart=charts/gpu-workload-exporter
+          helm lint --strict "$chart"
+          helm template gwe "$chart" --set dashboard.enabled=true --set dashboard.datasourceUid=prom --set serviceMonitor.enabled=true > /dev/null
+          version=$(sed -n 's/^version: //p' "$chart/Chart.yaml")
+          tar -xzf "helm-repo/gpu-workload-exporter-$version.tgz" -C "$RUNNER_TEMP"
+          diff <(helm show chart "$chart") <(helm show chart "helm-repo/gpu-workload-exporter-$version.tgz")
+          diff -r -x Chart.yaml "$chart" "$RUNNER_TEMP/gpu-workload-exporter"

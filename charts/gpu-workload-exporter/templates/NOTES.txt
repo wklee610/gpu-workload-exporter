@@ -1,0 +1,21 @@
+Check the number of scheduled GPU nodes and inspect the exporter:
+
+  kubectl -n {{ .Release.Namespace }} get daemonset {{ include "gwe.fullname" . }}
+  kubectl -n {{ .Release.Namespace }} port-forward service/{{ include "gwe.fullname" . }} 9837:9837
+
+Open http://127.0.0.1:9837/metrics and verify gpu_workload_collector_success{collector="nvml"} is 1.
+If DESIRED is zero, compare nodeSelector with your Linux GPU node labels.
+{{- if .Values.serviceMonitor.enabled }}
+
+Confirm your Prometheus Operator selects the ServiceMonitor in {{ .Release.Namespace }}.
+{{- else }}
+
+Configure Prometheus to scrape each pod endpoint individually.
+{{- end }}
+{{- if .Values.dashboard.enabled }}
+
+Configure the Grafana dashboard sidecar to watch ConfigMaps in {{ .Release.Namespace }}.
+{{- else }}
+
+In Grafana, import dashboard 26296 and select your Prometheus data source.
+{{- end }}
