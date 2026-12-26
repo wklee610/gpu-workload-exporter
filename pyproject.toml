@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gpu-workload-exporter"
+version = "0.0.1"
+description = "Per-process NVIDIA GPU metrics with Linux and Docker workload attribution"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "nvidia-ml-py>=12.560.30,<14",
+    "prometheus-client>=0.23,<0.28",
+]
+
+[project.urls]
+Repository = "https://github.com/wklee610/gpu-workload-exporter"
+
+[project.scripts]
+gpu-workload-exporter = "gpu_workload_exporter.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "ruff>=0.11,<1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

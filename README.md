@@ -1,0 +1,132 @@
+# GPU Workload Exporter
+
+[한국어 설치 가이드](README.ko.md) · [Metrics](#metrics) · [Prometheus examples](examples/) · [Changelog](CHANGELOG.md)
+
+Find the Linux user, process and Docker image behind each NVIDIA GPU workload. Run one exporter per Linux host alongside DCGM Exporter. It reads NVML and procfs and serves a snapshot at `/metrics` for your existing Prometheus.
+
+| Question | Data in 0.0.1 |
+| --- | --- |
+| Who is running this process? | Effective Linux UID, username and host PID |
+| What is running? | Process name, optional command line, compute or graphics context |
+| Which container? | Docker cgroup ID, optional container name, image reference and image ID |
+| How much GPU capacity does it use? | Per-process VRAM and the latest available SM utilization sample |
+
+## Try it without a GPU
+
+Run from the repository root. Demo mode generates two synthetic processes without reading the host or loading a driver.
+
+```sh
+docker build -t gpu-workload-exporter:0.0.1 .
+docker run --rm gpu-workload-exporter:0.0.1 --demo --once --include-command
+```
+
+To try a scrape, run the following container and visit [the metrics endpoint](http://127.0.0.1:9837/metrics). Omit `--demo` for real data.
+
+```sh
+docker run --rm -p 127.0.0.1:9837:9837 gpu-workload-exporter:0.0.1 --demo --listen 0.0.0.0
+```
+
+## Deploy on an NVIDIA host
+
+Use a Linux host with an NVIDIA driver, [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) and Docker Compose 2.30 or newer. Check that `nvidia-smi` works first.
+
+```sh
+docker compose up -d --build
+curl -fsS http://127.0.0.1:9837/metrics
+```
+
+The base [Compose service](compose.yaml) runs as UID 65534 with capabilities dropped, a read-only root filesystem and host PID and cgroup namespaces. It reads the host passwd file and publishes on host loopback. Only attach trusted clients to the container network. The exporter has no built-in authentication or TLS.
+
+### Include Docker names and images
+
+The base service resolves Docker IDs from cgroup v1 and v2 paths. For image metadata, point `--docker-socket` at a trusted Unix socket that supports `GET /containers/json`. The exporter lists running containers once per poll when Docker IDs are present. It does not call the Docker CLI or inspect container environments.
+
+**Docker socket access is highly privileged.** A read-only bind mount still permits mutating API calls. Prefer a proxy restricted to this single GET endpoint. The optional [Compose overlay](compose.docker.yaml) grants direct daemon access on a trusted host with a standard rootful Docker installation.
+
+```sh
+export DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)"
+docker compose -f compose.yaml -f compose.docker.yaml up -d --build
+```
+
+### Inspect full commands on demand
+
+With the Docker overlay running, get one local JSON snapshot including commands and images. For the base service omit the socket flag.
+
+```sh
+docker compose exec -T gpu-workload-exporter gpu-workload-exporter \
+  --once --include-command --passwd /host/etc/passwd \
+  --docker-socket /var/run/docker.sock
+```
+
+This starts a separate one-shot process. The running exporter keeps its configuration. The command string reconstructs the current NUL-delimited argv using shell quoting. Processes can rewrite argv, and notebooks or interpreters can run code that argv does not describe.
+
+**Commands can contain credentials.** Command collection is off by default. Enabling `--include-command` on the server exposes unredacted command lines as a label on `gpu_workload_process_info` to every scraper. Use local inspection where possible. Filtering remote writes still leaves that data on the endpoint and in local storage.
+
+### Run directly on Linux
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install .
+gpu-workload-exporter --once
+gpu-workload-exporter --listen 127.0.0.1 --port 9837 --interval 5
+```
+
+Python 3.11+ is required. The CLI defaults to the address, port and interval above. Use `--proc` and `--passwd` to override `/proc` and `/etc/passwd`. Use `--once` for JSON with exit code 1 on incomplete collection. Run `gpu-workload-exporter --help` for all options.
+
+## Metrics
+
+Scrapes read the latest completed snapshot. Each device uses `gpu` (local index) and `uuid` (NVML UUID). Per-process series also carry the host `pid`. A process holding both compute and graphics contexts on the same GPU counts once. A multi-GPU process has one row per device.
+
+| Gauge | Meaning |
+| --- | --- |
+| `gpu_workload_build_info` | Constant 1 with `version` and `source` (nvml or demo) |
+| `gpu_workload_collector_success` | 1 on a successful poll, 0 on errors, by `collector` (nvml, procfs, optional docker) |
+| `gpu_workload_last_poll_timestamp_seconds` | Unix start time of the last completed poll |
+| `gpu_workload_processes` | Unique observed PIDs per GPU, including zero on an idle device |
+| `gpu_workload_process_info` | Constant 1 with process and container labels |
+| `gpu_workload_memory_bytes` | GPU memory attributed to this PID on this device |
+| `gpu_workload_sm_utilization_ratio` | Latest available per-process SM sample in the polling window, from 0 to 1 |
+| `gpu_workload_running_seconds` | Linux process age, which can exceed time using the GPU |
+
+Only the info series adds `context`, `uid`, `username`, `process`, `container_id`, `container_name`, `image`, `image_id` and optionally `command`. Unavailable identity fields are empty. If a username cannot be resolved from the passwd file, the exporter reports the numeric UID. Docker collection is successful by default when no Docker IDs need lookup.
+
+### Prometheus and Grafana
+
+Merge the job in [examples/prometheus.yml](examples/prometheus.yml) into the local Prometheus. Connect both containers to the same network for service DNS, or use `127.0.0.1:9837` with host networking. Keep a unique host label in your existing `external_labels` before sending samples via `remote_write`.
+
+To display VRAM in GiB with user and container details, run this query on a single host. When querying multiple hosts, include the unique server label in the `on` list.
+
+```promql
+gpu_workload_memory_bytes / 1024^3
+  * on (job, instance, gpu, uuid, pid) group_left (username, process, container_name, image)
+    gpu_workload_process_info
+```
+
+- [Local recording rules](examples/rules.yml) aggregate memory by GPU, user and image. They assume one full Prometheus per host. Prometheus Agent mode cannot evaluate local rules.
+- The optional remote-write filter in the scrape example keeps per-PID series local while forwarding aggregates. This reduces series churn in central storage. Apply the filter only after verifying the recording rules.
+- [Central alerts](examples/alerts.yml) cover exporter and collector failures, stale polls, graphics activity, low utilization with occupied VRAM and a sample temperature threshold. Configure notifications in Alertmanager or use the expressions in Grafana Alerting. Monitor remote-write availability separately.
+- The low-activity example uses device-wide DCGM utilization with a physical `UUID` label matching the NVML UUID. It accepts the legacy percentage and newer ratio metric names. Check your [DCGM fields](https://docs.nvidia.com/datacenter/dcgm/latest/reference/dcgm-exporter-metrics.html) and adapt the labels, temperature threshold and durations to your fleet. Exclude standing inference services as needed. Alerts prompt investigation and never terminate workloads.
+
+## Coverage and limitations
+
+- The Linux account is the process effective UID as seen by the host. A container process may run as root regardless of who launched it. To establish the submitter, correlate your authenticated launch records with the container ID.
+- The exporter samples running compute and graphics contexts. Short jobs can fall between polls. It does not keep an execution audit log. Restricted procfs mounts, PID turnover and container removal can leave partial metadata.
+- Missing per-process SM or memory samples are omitted. Missing samples do not establish inactivity. Driver support varies, especially with MIG or MPS. This release reports physical GPU UUIDs and does not attribute individual MIG instances or MPS clients.
+- The endpoint can remain up during driver failures. Check collector success and the poll timestamp as well as Prometheus `up`. A failed device query does not emit a zero process count.
+
+## Development
+
+```sh
+python -m pip install -e '.[dev]'
+ruff check src tests
+ruff format --check src tests
+pytest -q
+promtool check config examples/prometheus.yml
+promtool check rules examples/alerts.yml
+promtool test rules examples/rules.test.yml
+```
+
+The tests use NVML fixtures, temporary procfs files and a local Unix socket. Before rolling out, compare a known SSH job and a Docker job against `nvidia-smi`, the host PID owner and the container image on a real Linux GPU host.
+
+Licensed under [Apache 2.0](LICENSE).

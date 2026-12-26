@@ -1,0 +1,14 @@
+# Explicit opt-in. Docker socket access is highly privileged, even with :ro.
+services:
+  gpu-workload-exporter:
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID to the group ID owning the Docker socket}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    command:
+      - --listen
+      - 0.0.0.0
+      - --passwd
+      - /host/etc/passwd
+      - --docker-socket
+      - /var/run/docker.sock

@@ -1,0 +1,50 @@
+# Load on the central Prometheus. Adapt job names and durations to your fleet.
+groups:
+  - name: gpu-workload
+    rules:
+      - alert: GPUWorkloadExporterUnavailable
+        expr: up{job="gpu-workload-exporter"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Local Prometheus cannot scrape the GPU workload exporter"
+      - alert: GPUWorkloadCollectorFailing
+        expr: gpu_workload_collector_success{job="gpu-workload-exporter"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU workload collector {{ $labels.collector }} is failing"
+      - alert: GPUWorkloadPollStale
+        expr: time() - gpu_workload_last_poll_timestamp_seconds{job="gpu-workload-exporter"} > 60
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GPU workload exporter is serving an old snapshot"
+      - alert: GPUWorkloadGraphicsReview
+        expr: gpu_workload:graphics_processes:count > 0
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: "Review long-running graphics activity on {{ $labels.uuid }}"
+      # Exclude nodes serving persistent inference before enabling notifications.
+      - alert: GPUWorkloadLowActivity
+        expr: gpu_workload:low_activity_memory_bytes:sum >= 8 * 1024 * 1024 * 1024
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "Review GPU {{ $labels.uuid }} with at least 8 GiB allocated and low activity"
+      # Example only. Set the temperature threshold for your GPU models.
+      - alert: GPUHighTemperature
+        expr: |
+          (DCGM_FI_DEV_GPU_TEMP_CELSIUS >= 80 < 200)
+          or (DCGM_FI_DEV_GPU_TEMP >= 80 < 200)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Check cooling on GPU {{ $labels.UUID }}"

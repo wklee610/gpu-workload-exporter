@@ -1,0 +1,23 @@
+# Merge this scrape job and rule file into each host's existing Prometheus.
+# Use service DNS on the same Compose network, or 127.0.0.1:9837 on host networking.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules.yml
+
+scrape_configs:
+  - job_name: gpu-workload-exporter
+    static_configs:
+      - targets: ["gpu-workload-exporter:9837"]
+
+# Optional filter for the EXISTING remote_write destination. Uncomment and merge
+# the drop rule to keep individual PIDs and command lines local to each host.
+# Retain your existing unique server external_labels and authentication.
+# remote_write:
+#   - url: https://prometheus.example.org/api/v1/write
+#     write_relabel_configs:
+#       - source_labels: [job, __name__]
+#         regex: 'gpu-workload-exporter;gpu_workload_(process_info|memory_bytes|running_seconds|sm_utilization_ratio)'
+#         action: drop

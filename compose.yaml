@@ -1,0 +1,17 @@
+services:
+  gpu-workload-exporter:
+    image: gpu-workload-exporter:0.0.1
+    build: .
+    restart: unless-stopped
+    pid: host
+    cgroup: host
+    gpus: all
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    command: ["--listen", "0.0.0.0", "--passwd", "/host/etc/passwd"]
+    volumes:
+      - /etc/passwd:/host/etc/passwd:ro
+    ports:
+      - "127.0.0.1:9837:9837"

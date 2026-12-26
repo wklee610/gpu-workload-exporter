@@ -1,0 +1,31 @@
+# Evaluate these recording rules on one local Prometheus per host.
+groups:
+  - name: gpu-workload-local
+    rules:
+      - record: gpu_workload:memory_bytes:sum
+        expr: |
+          sum by (job, instance, gpu, uuid, uid, username, image) (
+            gpu_workload_memory_bytes{job="gpu-workload-exporter"}
+            * on (job, instance, gpu, uuid, pid) group_left (uid, username, image)
+              gpu_workload_process_info{job="gpu-workload-exporter"}
+          )
+      - record: gpu_workload:graphics_processes:count
+        expr: |
+          count by (job, instance, gpu, uuid) (
+            gpu_workload_process_info{job="gpu-workload-exporter",context=~".*graphics",process!~"Xorg|Xwayland|gnome-shell"}
+          )
+      # Optional DCGM integration. Evaluate locally, with a single host per Prometheus.
+      # Match physical GPU UUIDs only. Missing SM samples cannot trigger this rule.
+      - record: gpu_workload:low_activity_memory_bytes:sum
+        expr: |
+          sum by (job, instance, gpu, uuid) (gpu_workload:memory_bytes:sum)
+          and on (uuid)
+          (
+            max by (uuid) (
+              label_replace(
+                DCGM_FI_DEV_GPU_UTIL_RATIO{UUID=~"GPU-.+"}
+                or DCGM_FI_DEV_GPU_UTIL{UUID=~"GPU-.+"} / 100,
+                "uuid", "$1", "UUID", "(GPU-.+)"
+              )
+            ) >= 0 < 0.05
+          )

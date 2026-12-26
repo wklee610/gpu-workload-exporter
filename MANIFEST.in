@@ -1,0 +1,3 @@
+include CHANGELOG.md Dockerfile .dockerignore compose.yaml compose.docker.yaml README.ko.md
+recursive-include examples *.yml
+recursive-include tests *.py

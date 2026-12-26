@@ -1,0 +1,67 @@
+rule_files:
+  - rules.yml
+  - alerts.yml
+evaluation_interval: 15s
+tests:
+  - interval: 15s
+    input_series:
+      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="101",uid="123",username="alice",image="example:v1",context="compute+graphics",process="render"}'
+        values: '1x45'
+      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="102",uid="123",username="alice",image="example:v1",context="compute",process="train"}'
+        values: '1x45'
+      - series: 'gpu_workload_memory_bytes{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="101"}'
+        values: '128x45'
+      - series: 'gpu_workload_memory_bytes{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="102"}'
+        values: '256x45'
+    promql_expr_test:
+      - expr: gpu_workload:memory_bytes:sum
+        eval_time: 1m
+        exp_samples:
+          - labels: 'gpu_workload:memory_bytes:sum{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",uid="123",username="alice",image="example:v1"}'
+            value: 384
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: GPUWorkloadGraphicsReview
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: GPUWorkloadGraphicsReview
+        exp_alerts:
+          - exp_labels:
+              job: gpu-workload-exporter
+              instance: local
+              gpu: "0"
+              uuid: GPU-A
+              severity: info
+            exp_annotations:
+              summary: "Review long-running graphics activity on GPU-A"
+  - interval: 15s
+    input_series:
+      - series: 'gpu_workload_process_info{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="8",context="compute"}'
+        values: '1x260'
+      - series: 'gpu_workload_memory_bytes{job="gpu-workload-exporter",instance="local",gpu="0",uuid="GPU-A",pid="8"}'
+        values: '8589934592x260'
+      - series: 'DCGM_FI_DEV_GPU_UTIL{UUID="GPU-A",job="dcgm"}'
+        values: '2x260'
+      - series: 'DCGM_FI_DEV_GPU_TEMP_CELSIUS{UUID="GPU-A",job="dcgm"}'
+        values: '81x260'
+    alert_rule_test:
+      - eval_time: 61m
+        alertname: GPUWorkloadLowActivity
+        exp_alerts:
+          - exp_labels:
+              job: gpu-workload-exporter
+              instance: local
+              gpu: "0"
+              uuid: GPU-A
+              severity: info
+            exp_annotations:
+              summary: "Review GPU GPU-A with at least 8 GiB allocated and low activity"
+      - eval_time: 6m
+        alertname: GPUHighTemperature
+        exp_alerts:
+          - exp_labels:
+              UUID: GPU-A
+              job: dcgm
+              severity: warning
+            exp_annotations:
+              summary: "Check cooling on GPU GPU-A"
